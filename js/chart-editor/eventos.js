@@ -1,5 +1,5 @@
-function camEvents(flechas = notes[source()]) {
-  const base_ = events.filter(q => !q.e.startsWith('Ch') && q.e !== 'cambiar_turno');
+function camEvents(flechas = notes[source()], lista = evAqui()) {
+  const base_ = lista.filter(q => !q.e.startsWith('Ch') && q.e !== 'cambiar_turno');
   if (base_.some(q => q.e === 'FocusCamera')) return base_.map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, absolute: true } } : q);
   const out = base_.map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, absolute: true } } : q);
   let prev = null;
@@ -29,8 +29,8 @@ function eventList() {
     const f = el(box, 'div', null, 'grid'), cats = evCats();
     const fs = sel_(f, 'Mostrar', [['', 'Todos'], ...Object.keys(cats).map(c => [c, c])], evF);
     fs.onchange = () => { evF = fs.value; eventList() };
-    const list = [...events].sort((a, b) => a.t - b.t).filter(q => !evF || cats[evF]?.includes(q.e));
-    el(box, 'b', `Eventos: ${list.length}`);
+    const list = evAqui().sort((a, b) => a.t - b.t).filter(q => !evF || cats[evF]?.includes(q.e));
+    el(box, 'b', `Eventos en ${ES[difAct()]}: ${list.length}`);
     if (evVista === 'linea') eventLine(box, list);
     else for (const q of list) {
       el(box, 'b', `${sec_(q.t)} s · ${evName(q)}`);
@@ -41,7 +41,7 @@ function eventList() {
       let seguro = false;
       const d = btn(g, '🗑 Borrar', () => {
         if (!seguro) { seguro = true; d.textContent = '¿Seguro?'; return }
-        events.splice(events.indexOf(q), 1); save(); eventList()
+        evPoner(q, null); save(); eventList()
       });
     }
     btn(box, '▶ Probar desde este segundo', () => probar(evT), 'main');
@@ -96,6 +96,7 @@ function eventEdit(q, isNew) {
       else c = inp_(box, label, type === 'txt' ? 'text' : type === 'color' ? 'color' : 'number', old == null ? d : type === 'sec' ? +(old * 15 / bpm()).toFixed(2) : old);
       get.push([k, type, c]);
     }
+    const donde = sel_(box, 'Este cambio vale para', [['1', 'Todas las dificultades'], ['0', 'Solo ' + ES[difAct()]]], isNew ? '1' : '0');
     const msg = el(box, 'div', '');
     btn(box, '💾 Guardar', () => {
       const v = {};
@@ -116,14 +117,14 @@ function eventEdit(q, isNew) {
         v.ease = 'linear'      
 }
       const o = { t: Math.max(0, +at.value * 1000 || 0), e: q.e, v };
-      if (isNew) events.push(o); else events[events.indexOf(q)] = o;
+      if (isNew) events.push(donde.value === '1' ? o : { ...o, d: [difAct()] }); else evPoner(q, o, donde.value === '1');
       events.sort((a, b) => a.t - b.t);
       evT = o.t;
       save();
       eventList()
     }, 'main');
     if (!isNew) btn(box, '🗑 Borrar este evento', () => {
-      events.splice(events.indexOf(q), 1);
+      evPoner(q, null, donde.value === '1');
       save();
       eventList()    
 });
@@ -329,7 +330,7 @@ class Eventos${sn.replace(/[^a-z0-9]/g, '')} extends Module {
   }
   function hacer(n, game) {
     switch (n) {
-${list.map((q, i) => `      case ${i}: ${code[q.e]?.(q.v) || ''}`).join('\n')}
+${list.map((q, i) => `      case ${i}: ${q.d ? `if (${JSON.stringify(q.d)}.indexOf(game.currentDifficulty) >= 0) ` : ''}{ ${code[q.e]?.(q.v) || ''} }`).join('\n')}
     }
   }
   function objeto(game, nombre) {
@@ -438,7 +439,7 @@ function evChips(g, Y) {
     }, true)
   }
   const grupos = [];
-  for (const q of [...events].sort((a, b) => a.t - b.t)) {
+  for (const q of evAqui().sort((a, b) => a.t - b.t)) {
     const y = Y(q.t), u = grupos.at(-1);
     if (u && Math.abs(y - u.y) < 30) u.l.push(q); else grupos.push({ y, l: [q] })
   }
@@ -504,7 +505,7 @@ function eventLine(box, list) {
     h.onpointerup = () => {
       if (y0 === null) return;
       y0 = null; evScroll = sc.scrollTop;
-      if (t !== q.t) { evUndo.push([q, q.t]); q.t = evT = t; events.sort((a, b) => a.t - b.t); save() }
+      if (t !== q.t) { const antes = q.t; evUndo.push([evPoner(q, { ...q, t }), antes]); evT = t; save() }
       eventList()
     };
     h.onpointercancel = () => { y0 = null; eventList() }
@@ -512,4 +513,44 @@ function eventLine(box, list) {
   area.style.height = Math.max(onda.height, fin) + 'px';
   sc.onscroll = () => evScroll = sc.scrollTop;
   sc.scrollTop = evScroll
+}
+
+/* cada dificultad comparte los eventos, pero sus cambios son propios (q.d = dónde vale; sin d = todas) */
+const difAct = () => $('dif').value, evDif = (q, k = difAct()) => !q.d || q.d.includes(k), evAqui = () => events.filter(q => evDif(q));
+function evPoner(old, neu, todas) {
+  let puesto = neu;
+  if (todas) {
+    for (let i = events.length; i--;) if (events[i] === old || (old.g && events[i].g === old.g)) events.splice(i, 1);
+  } else {
+    const k = difAct(), resto = (old.d || DIFS).filter(x => x !== k);
+    old.g ||= 'g' + Date.now() + Math.random();
+    if (resto.length) old.d = resto; else events.splice(events.indexOf(old), 1);
+    if (neu) puesto = { ...neu, d: [k], g: old.g };
+  }
+  if (puesto) events.push(puesto);
+  events.sort((a, b) => a.t - b.t);
+  return puesto
+}
+/* para el chart exportado: V-Slice comparte eventos, así que se marcan y un script los filtra */
+const evExport = difs => events.filter(q => difs.some(k => evDif(q, k))).map(({ d, g, ...q }) => {
+  const s = difs.filter(k => !d || d.includes(k));
+  return s.length === difs.length ? q : { ...q, v: { ...q.v, modlabDif: s.join(',') } }
+});
+function difScript(id) {
+  return `import funkin.modding.module.Module;
+
+class Dificultad${id.replace(/[^a-z0-9]/g, '')} extends Module {
+  function new() { super("${id}-dificultad"); }
+  override function onSongLoaded(event) {
+    super.onSongLoaded(event);
+    if (event.id != "${id}") return;
+    var ok = [];
+    for (e in event.events) {
+      var m = e.value == null ? null : e.value.modlabDif;
+      if (m == null || m.split(",").indexOf(event.difficulty) >= 0) ok.push(e);
+    }
+    event.events = ok;
+  }
+}
+`
 }

@@ -211,7 +211,7 @@ function marcarDuenos() {
   for (const dif of DIFS) for (const o of notes[dif] || []) {
     if (o.uni) {
       let quien = 'player';
-      for (const q of turnos) if (q.t <= o.t + 1) quien = q.v.quien;
+      for (const q of turnos.filter(q => evDif(q, dif))) if (q.t <= o.t + 1) quien = q.v.quien;
       o.d = o.d % 4 + (quien === 'player' ? 0 : 4);
       if (quien.startsWith('canta-')) o.k = quien;
       else if (o.k?.startsWith('canta-')) delete o.k

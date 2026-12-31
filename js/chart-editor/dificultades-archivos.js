@@ -66,7 +66,7 @@ function archivosCancion() {
         chart = {
           version: '2.0.0',
           scrollSpeed: Object.fromEntries(difs.map(k => [k, aJuego(speeds[k])])),
-          events: camEvents(data[difs[0]]).map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, scroll: aJuego(q.v.scroll) } } : q),
+          events: camEvents(data[difs[0]], evExport(difs)).map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, scroll: aJuego(q.v.scroll) } } : q),
           notes: data,
           generatedBy: by        
 };

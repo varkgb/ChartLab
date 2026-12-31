@@ -373,6 +373,7 @@ async function restore() {
     say('No pude recuperar todo lo guardado.')  
 }
   refresh();
+  if (typeof restaurarEventosScripts === 'function') restaurarEventosScripts();
   return ok
 }
 
@@ -469,7 +470,10 @@ async function saveZip() {
     if (scriptsParaExport.length) {
       const nombres = scriptsParaExport.map(s => s.name).join(', ');
       if (confirm('¿Incluir ' + scriptsParaExport.length + ' script(s) en el mod?\n' + nombres)) {
-        scriptsParaExport.forEach((s, i) => add(`scripts/${slug(s.name) || 'script'}-${i + 1}.hxc`, enc(s.code)));
+        scriptsParaExport.forEach((s, i) => {
+          const ruta = typeof rutaExportScript === 'function' ? rutaExportScript(s, i) : `scripts/${slug(s.name) || 'script'}-${i + 1}.hxc`;
+          add(ruta, enc(s.code));
+        });
       }
     }
     add('_polymod_meta.json', enc({

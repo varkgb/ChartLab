@@ -114,14 +114,18 @@ async function importarMod(f) {
     try {
       const code = new TextDecoder().decode(await z[ruta]());
       const base = ruta.split('/').pop().replace(/\.hxc$/i, '');
-      mod.scripts = mod.scripts || [];
-      mod.scripts.push({
-        name: base,
-        code,
-        original: code,
-        on: true,
-        desc: typeof describirScript === 'function' ? describirScript(code) : 'Importado del mod'
-      });
+      if (typeof importarScriptHxc === 'function') {
+        await importarScriptHxc(ruta, code, ruta.replace(/^\/+/, ''));
+      } else {
+        mod.scripts = mod.scripts || [];
+        mod.scripts.push({
+          name: base,
+          code,
+          original: code,
+          on: true,
+          desc: typeof describirScript === 'function' ? describirScript(code) : 'Importado del mod'
+        });
+      }
       scripts++;
     } catch (e) { }
   }

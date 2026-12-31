@@ -102,7 +102,10 @@ function eventEdit(q, isNew) {
       const v = {};
       for (const [k, type, c] of get) {
         if (c.value === '') return msg.textContent = 'Falta llenar un dato.';
-        v[k] = type === 'num' ? +c.value : type === 'sec' ? +(c.value * bpm() / 15).toFixed(2) : c.value
+        if (type === 'num') v[k] = +c.value;
+        else if (type === 'sec') v[k] = +(c.value * bpm() / 15).toFixed(2);
+        else if (type === 'sel' && (c.value === 'true' || c.value === 'false')) v[k] = c.value === 'true';
+        else v[k] = c.value;
       }
       if ('char' in v) v.char = +v.char;
       if (v.ease === '_def') {

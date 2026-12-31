@@ -1,28 +1,27 @@
 /* ---------- Mis scripts + adaptador de variables en .hxc ---------- */
 /* T20: cada script explica qué hace, se activa/edita/quita; al exportar se pregunta */
 /* T21: detecta más tipos de variables, explica cada control y permite volver a originales */
+/* T22: SongEvent con getEventSchema → eventos del chart con los mismos campos (int, bool, string…) */
 
 function scriptsMenu() {
   full('Mis scripts', box => {
     const l = mod.scripts || (mod.scripts = []);
-    el(box, 'div', 'Importa un .hxc de V-Slice. Se detectan variables para ajustarlas. No se ejecutan aquí; se incluyen al exportar el mod si lo confirmas.');
+    el(box, 'div', 'Importa .hxc de V-Slice (eventos, módulos, canciones…). Si el archivo define un SongEvent con getEventSchema, aparece en Eventos del chart con esos campos. No se ejecutan aquí; se incluyen al exportar si lo confirmas.');
     fileIn(box, '📥 Importar script (.hxc)', async f => {
       if (!/\.hxc$/i.test(f.name)) throw Error('Elige un archivo .hxc');
-      const n = f.name.replace(/\.hxc$/i, '');
-      const code = await f.text();
-      const s = {
-        name: (prompt('Nombre del script', n) || n).trim() || n,
-        code,
-        original: code,
-        on: true,
-        desc: describirScript(code)
-      };
-      l.push(s);
-      ajustarCancion(s);
-      aplicarVel(s);
-      save();
+      await importarScriptHxc(f.name, await f.text());
       scriptsMenu();
     });
+    fileIn(box, '📥 Importar varios / ZIP de scripts', async files => {
+      const lista = Array.isArray(files) ? files : [files];
+      let n = 0;
+      for (const f of lista) {
+        if (/\.zip$/i.test(f.name)) { await importarScriptsZip(f); n++; }
+        else if (/\.hxc$/i.test(f.name)) { await importarScriptHxc(f.name, await f.text()); n++; }
+      }
+      if (!n) throw Error('Elige .hxc o un .zip con scripts');
+      scriptsMenu();
+    }, true);
     if (!l.length) el(box, 'div', 'Aún no hay scripts. Importa un .hxc para empezar.');
     l.forEach((s, i) => {
       if (s.original == null) s.original = s.code;
@@ -30,8 +29,9 @@ function scriptsMenu() {
       if (!s.desc) s.desc = describirScript(s.code);
       const d = el(box, 'details', null, 'mod');
       d.open = true;
-      el(d, 'summary', (s.on ? '✅ ' : '⬜ ') + s.name);
+      el(d, 'summary', (s.on ? '✅ ' : '⬜ ') + s.name + (s.eventName ? ' · evento: ' + s.eventName : '') + (s.kind ? ' · ' + s.kind : ''));
       el(d, 'div', s.desc || 'Script personalizado.');
+      if (s.eventName) el(d, 'div', 'Campos del evento: ' + (s.schema || []).map(f => f.name + ' (' + f.type + ')').join(', ') || 'sin schema');
       const filaOn = el(d, 'label');
       filaOn.style.display = 'flex';
       filaOn.style.alignItems = 'center';
@@ -66,6 +66,9 @@ function scriptsMenu() {
           if (!confirm('¿Volver a los valores del archivo importado?')) return;
           s.code = s.original;
           s.desc = describirScript(s.code);
+          const info = parseSongEventSchema(s.code);
+          if (info) Object.assign(s, info);
+          registrarEventosDeScripts();
           ajustarCancion(s);
           aplicarVel(s);
           save();
@@ -74,7 +77,12 @@ function scriptsMenu() {
       }
       btn(d, '🗑 Quitar script', () => {
         if (confirm('¿Quitar este script?')) {
+          const era = s.eventName;
           l.splice(i, 1);
+          if (era) {
+            delete EV[era];
+            registrarEventosDeScripts();
+          }
           save();
           scriptsMenu();
         }
@@ -82,6 +90,166 @@ function scriptsMenu() {
     });
     btn(box, '✔ Listo', closeModal, 'main');
   });
+}
+
+async function importarScriptHxc(nombreArchivo, code, rutaZip) {
+  const base = String(nombreArchivo).replace(/^.*\//, '').replace(/\.hxc$/i, '');
+  const l = mod.scripts || (mod.scripts = []);
+  const s = {
+    name: base,
+    code,
+    original: code,
+    on: true,
+    desc: describirScript(code),
+    path: rutaZip || null
+  };
+  const info = parseSongEventSchema(code);
+  if (info) Object.assign(s, info);
+  else {
+    const k = detectarKindScript(code, rutaZip || nombreArchivo);
+    if (k) s.kind = k;
+  }
+  const idx = l.findIndex(q => q.name === s.name && (q.eventName || '') === (s.eventName || ''));
+  if (idx >= 0) l[idx] = { ...l[idx], ...s };
+  else l.push(s);
+  ajustarCancion(s);
+  aplicarVel(s);
+  registrarEventosDeScripts();
+  save();
+  if (s.eventName) say('Evento «' + (s.eventTitle || s.eventName) + '» listo en Eventos del chart.');
+  return s;
+}
+
+async function importarScriptsZip(file) {
+  const z = await leerZip(file);
+  let n = 0;
+  for (const ruta of Object.keys(z)) {
+    if (!/\.hxc$/i.test(ruta) || /\/$/.test(ruta)) continue;
+    try {
+      const code = new TextDecoder().decode(await z[ruta]());
+      await importarScriptHxc(ruta, code, ruta.replace(/^\/+/, ''));
+      n++;
+    } catch (e) { }
+  }
+  if (!n) throw Error('El zip no tiene archivos .hxc');
+  say(n + ' script(s) importados.');
+}
+
+function detectarKindScript(code, path) {
+  const p = String(path || '').toLowerCase();
+  if (/\/events\//.test(p) || /extends\s+SongEvent/.test(code)) return 'event';
+  if (/\/modules\//.test(p) || /extends\s+Module/.test(code)) return 'module';
+  if (/\/songs\//.test(p) || /extends\s+Song\b/.test(code)) return 'song';
+  if (/\/stages\//.test(p)) return 'stage';
+  if (/\/characters\//.test(p)) return 'character';
+  if (/\/notekinds\//.test(p)) return 'notekind';
+  if (/\/notestyles\//.test(p)) return 'notestyle';
+  return null;
+}
+
+/**
+ * Parsea SongEvent de V-Slice:
+ * - super("EventName")
+ * - getTitle() return "..."
+ * - getEventSchema() con name, title, type, defaultValue, step
+ */
+function parseSongEventSchema(code) {
+  if (!code || !/extends\s+SongEvent|getEventSchema|SongEventData/.test(code)) return null;
+  const nameM = code.match(/super\s*\(\s*["']([^"']+)["']\s*\)/);
+  if (!nameM) return null;
+  const eventName = nameM[1];
+  const titleM = code.match(/getTitle\s*\(\s*\)\s*\{[^}]*?return\s*["']([^"']+)["']/s)
+    || code.match(/getTitle\s*\(\s*\)\s*:\s*String\s*\{[^}]*?return\s*["']([^"']+)["']/s);
+  const eventTitle = titleM ? titleM[1] : eventName;
+  const schema = [];
+  /* bloques { name: "...", title: "...", type: "...", defaultValue: ... } */
+  const body = code.match(/getEventSchema\s*\([^)]*\)[^{]*\{([\s\S]*?)\n\s*\}/);
+  const src = body ? body[1] : code;
+  const objRe = /\{\s*name\s*:\s*["'](\w+)["']\s*,([\s\S]*?)\}/g;
+  let m;
+  while ((m = objRe.exec(src))) {
+    const name = m[1], rest = m[2];
+    const title = (rest.match(/title\s*:\s*["']([^"']*)["']/) || [])[1] || name;
+    const typeRaw = ((rest.match(/type\s*:\s*["']([^"']+)["']/) || [])[1] || 'string').toLowerCase();
+    let def = null;
+    const defM = rest.match(/defaultValue\s*:\s*(true|false|-?\d+(?:\.\d+)?|["'][^"']*["'])/);
+    if (defM) {
+      const d = defM[1];
+      if (d === 'true' || d === 'false') def = d === 'true';
+      else if (d[0] === '"' || d[0] === "'") def = d.slice(1, -1);
+      else def = +d;
+    }
+    const stepM = rest.match(/step\s*:\s*(-?\d+(?:\.\d+)?)/);
+    schema.push({ name, title, type: typeRaw, defaultValue: def, step: stepM ? +stepM[1] : undefined });
+  }
+  return {
+    eventName,
+    eventTitle,
+    schema,
+    kind: 'event',
+    desc: 'Evento de chart: ' + eventTitle + (schema.length ? ' (' + schema.map(f => f.name).join(', ') + ')' : '')
+  };
+}
+
+function schemaACampos(schema) {
+  return (schema || []).map(f => {
+    const t = (f.type || 'string').toLowerCase();
+    if (t === 'bool' || t === 'boolean') {
+      const d = f.defaultValue === true || f.defaultValue === 'true' ? 'true' : 'false';
+      return [f.name, f.title || f.name, 'sel', d, [['true', 'Sí'], ['false', 'No']]];
+    }
+    if (t === 'integer' || t === 'int' || t === 'float' || t === 'number' || /^(int|float|number)/.test(t)) {
+      return [f.name, f.title || f.name, 'num', f.defaultValue != null ? f.defaultValue : 0];
+    }
+    if (t === 'color' || /color/i.test(t)) {
+      let d = '#ffffff';
+      if (typeof f.defaultValue === 'string' && f.defaultValue.startsWith('#')) d = f.defaultValue;
+      return [f.name, f.title || f.name, 'color', d];
+    }
+    /* string y resto */
+    return [f.name, f.title || f.name, 'txt', f.defaultValue != null ? String(f.defaultValue) : ''];
+  });
+}
+
+/** Registra en EV / EVCATS todos los SongEvent importados */
+function registrarEventosDeScripts() {
+  const l = mod.scripts || [];
+  const nombres = [];
+  for (const s of l) {
+    if (!s.eventName || s.on === false) continue;
+    const campos = schemaACampos(s.schema);
+    EV[s.eventName] = [
+      '📜 ' + (s.eventTitle || s.eventName),
+      campos.length ? campos : [['info', 'Sin campos en el schema', 'txt', '']]
+    ];
+    EVINFO[s.eventName] = s.desc || ('Evento de script: ' + (s.eventTitle || s.eventName));
+    nombres.push(s.eventName);
+  }
+  EVCATS['Scripts importados'] = nombres;
+  /* quitar de EV eventos de scripts que ya no existen */
+  for (const k of Object.keys(EV)) {
+    if (EV[k][0] && String(EV[k][0]).startsWith('📜 ') && !nombres.includes(k)) {
+      /* solo borrar si no está en la lista activa */
+      const aún = l.some(s => s.eventName === k && s.on !== false);
+      if (!aún) {
+        delete EV[k];
+        delete EVINFO[k];
+      }
+    }
+  }
+}
+
+/** Ruta de export según tipo de script V-Slice */
+function rutaExportScript(s, i) {
+  if (s.path && /^scripts\//i.test(s.path)) return s.path.replace(/^\/+/, '');
+  if (s.kind === 'event' || s.eventName) return 'scripts/events/' + (s.eventName || slug(s.name)) + '.hxc';
+  if (s.kind === 'module') return 'scripts/modules/' + slug(s.name) + '.hxc';
+  if (s.kind === 'song') return 'scripts/songs/' + slug(s.name) + '.hxc';
+  if (s.kind === 'stage') return 'scripts/stages/' + slug(s.name) + '.hxc';
+  if (s.kind === 'character') return 'scripts/characters/' + slug(s.name) + '.hxc';
+  if (s.kind === 'notekind') return 'scripts/notekinds/' + slug(s.name) + '.hxc';
+  if (s.kind === 'notestyle') return 'scripts/notestyles/' + slug(s.name) + '.hxc';
+  return 'scripts/' + (slug(s.name) || 'script') + '-' + (i + 1) + '.hxc';
 }
 
 /** Detecta var/final con literales: bool, número, hex, string, arrays simples */
@@ -183,16 +351,20 @@ function explicarVar(nombre, valor) {
 function describirScript(code) {
   const c = code.toLowerCase();
   const partes = [];
+  if (/extends\s+songevent/.test(c)) partes.push('evento de chart (SongEvent)');
+  if (/geteventschema/.test(c)) partes.push('define campos para el editor');
   if (/onnotehit|notehit|musthit/i.test(c)) partes.push('reacciona al tocar notas');
   if (/onupdate|songposition|conductor/i.test(c)) partes.push('se actualiza cada frame');
-  if (/health|vida/i.test(c)) partes.push('modifica la vida');
+  if (/health|vida|hptotake/i.test(c)) partes.push('modifica la vida');
   if (/scroll.?speed|speeds/i.test(c)) partes.push('cambia la velocidad de las notas');
   if (/camera|camgame|camhud/i.test(c)) partes.push('mueve la cámara');
   if (/playanimation|character/i.test(c)) partes.push('anima personajes');
   if (/sound|funkinsound|paths\.sound/i.test(c)) partes.push('reproduce sonidos');
-  if (/module/i.test(c)) partes.push('módulo de V-Slice');
+  if (/static|vhs|glitch/i.test(c)) partes.push('efecto estático/VHS');
+  if (/gremlin|modulehandler/i.test(c)) partes.push('módulo de gameplay');
+  if (/module/i.test(c) && !/songevent/.test(c)) partes.push('módulo de V-Slice');
   if (!partes.length) return 'Script personalizado de V-Slice.';
-  return 'Script que ' + partes.slice(0, 3).join(', ') + '.';
+  return 'Script que ' + partes.slice(0, 4).join(', ') + '.';
 }
 
 function ajustarCancion(s) {
@@ -225,4 +397,9 @@ function aplicarVel(s) {
 /** Solo scripts activos se exportan */
 function scriptsActivos() {
   return (mod.scripts || []).filter(s => s.on !== false);
+}
+
+/* Al cargar mod, re-registrar eventos de scripts */
+function restaurarEventosScripts() {
+  try { registrarEventosDeScripts(); } catch (e) { }
 }

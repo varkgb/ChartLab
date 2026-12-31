@@ -72,7 +72,7 @@ EV.ChVida = ['💔 Quitar vida', [['pct', 'Cuánto daño hace (%)', 'num', 10]]]
 let vidaAntes = 0;
 (function v() {
   requestAnimationFrame(v);
-  if (playing && testing) for (const q of events) if (q.e === 'ChVida' && q.t > vidaAntes && q.t <= cur) {
+  if (playing && testing) for (const q of evAqui()) if (q.e === 'ChVida' && q.t > vidaAntes && q.t <= cur) {
     health = Math.max(0, health - q.v.pct / 100);
     if (health <= 0 && mode === 'h' && canDie && !dead) die()  
 }
@@ -95,8 +95,8 @@ class Vida${sn.replace(/[^a-z0-9]/g, '')} extends Module {
     var game = PlayState.instance;
     if (game == null || game.currentSong.id != "${sn}") return;
     var ahora = Conductor.instance.songPosition;
-    for (q in [${l.map(q => `[${q.t}, ${q.v.pct / 50}]`).join(', ')}])
-      if (antes < q[0] && ahora >= q[0]) game.health -= q[1];
+    for (q in [${l.map(q => `[${q.t}, ${q.v.pct / 50}, ${JSON.stringify(q.d || [])}]`).join(', ')}])
+      if ((q[2].length == 0 || q[2].indexOf(game.currentDifficulty) >= 0) && antes < q[0] && ahora >= q[0]) game.health -= q[1];
     antes = ahora;
   }
 }

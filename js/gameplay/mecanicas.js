@@ -84,7 +84,7 @@ overlays = function(c) {
     mecForzar = null  
 }
   mecAntes = cur;
-  for (const q of events) {
+  for (const q of evAqui()) {
     if (!MEC[q.e] || !activa(q.e) || mecHechas.has(q)) continue;
     const ini = q.t - q.v.aviso * 1000, fin = q.t + q.v.ventana * 1000;
     if (cur < ini) continue;
@@ -111,7 +111,7 @@ animNow = function(e, m) {
   return animNowBase(e, m)
 };
 function mecTocar(k) {
-  for (const q of events) if (q.e === k && !mecHechas.has(q) && Math.abs(cur - q.t) <= q.v.ventana * 1000) {
+  for (const q of evAqui()) if (q.e === k && !mecHechas.has(q) && Math.abs(cur - q.t) <= q.v.ventana * 1000) {
     mecResolver(q, true);
     return  
 }
@@ -266,6 +266,7 @@ import funkin.play.PlayState;
 
 class Mecanicas${sn.replace(/[^a-z0-9]/g, '')} extends Module {
   var lista = [${filas}];
+  var difs = [${l.map(q => JSON.stringify(q.d || []))}];
   var estado = [];
   var botones = [];
   var juego = null;
@@ -283,6 +284,7 @@ class Mecanicas${sn.replace(/[^a-z0-9]/g, '')} extends Module {
     }
     antes = ahora;
     for (i in 0...lista.length) {
+      if (difs[i].length > 0 && difs[i].indexOf(game.currentDifficulty) < 0) continue;
       var m = lista[i];
       if (estado[i] == 2 || ahora < m[1] - m[2]) continue;
       if (estado[i] == 0) {

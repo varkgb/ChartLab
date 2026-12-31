@@ -12,6 +12,9 @@ function rect(e) {
 
 function layout() {
   if (mode !== 'h') return;
+  /* con el teclado abierto no se recalcula: encogía y giraba las ventanas */
+  const f = document.activeElement;
+  if (SW && f?.tagName === 'INPUT' && !['range', 'button', 'file'].includes(f.type)) return;
   const stEl = typeof st !== 'undefined' ? st : document.getElementById('stage');
   if (!stEl) return;
   const vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);

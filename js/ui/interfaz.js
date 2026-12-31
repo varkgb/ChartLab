@@ -189,9 +189,11 @@ function recMenu() {
       close();
       record(who)    
 }, 'main');
+    go('🎛 Unificado (4 carriles)', { base: 0, name: 'Unificado', uni: true });
     go('Jugador', { base: 0, name: 'Jugador' });
     go('Enemigo', { base: 4, name: 'Enemigo' });
     for (const e of scene.list.filter(q => q.kind === 'extra' && q.png)) go(e.name, { base: 4, name: e.name, kind: 'canta-' + e.id });
+    btn(box, '➕ Carriles extra', () => carrilesMenu());
     btn(box, 'Cancelar', close)
   })
 }

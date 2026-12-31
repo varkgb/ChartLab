@@ -1,3 +1,6 @@
+/* un carril extra con flechas propias */
+const litX = i => list().some(o => o.hoja && o.d % 4 === i && o.t <= cur && cur < o.t + Math.max(o.l || 0, 120));
+const carrilX = () => scene.carriles?.[0], nCols = () => carrilX() ? 12 : 8;
 function draw() {
   requestAnimationFrame(draw);
   if (!(playing || dirty)) return;
@@ -43,17 +46,17 @@ function draw() {
 }
     }
     g.globalAlpha = .3;
-    for (let i = 1; i < 8; i++)g.fillRect(i * w, 0, i == 4 ? 3 : 1, H);
+    for (let i = 1; i < nCols(); i++)g.fillRect(i * w, 0, i % 4 ? 1 : 3, H);
     if (!testing) {
       g.save();
       g.textAlign = 'center';
       g.font = 'bold 12px sans-serif';
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < nCols(); i++) {
         g.fillStyle = COL[i % 4];
         g.globalAlpha = .12;
         g.fillRect(i * w + 2, 0, w - 4, H);
         g.globalAlpha = 1;
-        g.fillText((i < 4 ? 'RIVAL ' : 'TÚ ') + '◀▼▲▶'[i % 4], (i + .5) * w, 14)
+        g.fillText((i < 4 ? 'RIVAL ' : i < 8 ? 'TÚ ' : 'EXT ') + '◀▼▲▶'[i % 4], (i + .5) * w, 14)
       }
       g.restore()
     }
@@ -73,10 +76,10 @@ function draw() {
   for (let k = first(L, cur - span - maxL); k < L.length; k++) {
     const o = L[k];
     if (o.t > cur + span) break;
-    if (o.hoja && !testing) continue;
+    if (o.hoja && !testing && o.hoja !== carrilX()?.id) continue;
     const
-      col = o.d < 4 ? o.d + 4 : o.d - 4,
-      ln = testing ? lane(o.d) : { x: (col + .5) * w, w },
+      col = o.hoja ? 8 + o.d % 4 : o.d < 4 ? o.d + 4 : o.d - 4,
+      ln = testing ? lane(o.d, o.hoja) : { x: (col + .5) * w, w },
       d = o.d % 4,
       x = ln.x,
       y = Y(o.t),
@@ -90,8 +93,8 @@ function draw() {
       g.strokeRect(x - z / 2, y - z / 2, z, z)    
 }
   }
-  if (testing) for (let i = 0; i < 8; i++) {
-    const ln = lane(i), lit = i < 4 ? held[i] > 0 : foe[i % 4] > cur;
+  if (testing) for (let i = 0; i < nCols(); i++) {
+    const ln = i < 8 ? lane(i) : lane(4 + i % 4, true), lit = i < 4 ? held[i] > 0 : i < 8 ? foe[i % 4] > cur : litX(i % 4);
     put(rec(i % 4, i < 4 && held[i] > 0, i < 4 ? held[i] > 0 && sing.bf?.d === i && cur < sing.bf.to : lit), ln.x, line, Math.min(G, ln.w * .95))
   }
   else {
@@ -303,7 +306,9 @@ function drawStage() {
     ox = -OX + 197,
     oy = 87,
     [mx, my] = desp('ChArrow', '0'),
-    [ex, ey] = desp('ChArrow', '1');
+    [ex, ey] = desp('ChArrow', '1'),
+    rx = 1280 + OX - 197 - 3 * 56.5; /* arriba a la derecha, espejo del rival */
+  if (carrilX()) for (let i = 0; i < 4; i++) put(rec(i, false, litX(i)), rx + i * 56.5, oy, 55, c);
   for (let i = 0; i < 4; i++) {
     put(rec(i, false, foe[i] > cur), ox + i * 56.5 + ex, oy + ey, 55, c);
     put(rec(i, held[i] > 0, held[i] > 0 && sing.bf?.d === i && cur < sing.bf.to), PX(i) + mx, PY + my, 125, c)
@@ -313,8 +318,8 @@ function drawStage() {
     if (o.t > cur + (SH / K) / v + 100) break;
     const d = o.d % 4, me = o.d < 4;
     const
-      x = me ? PX(d) + mx : ox + d * 56.5 + ex,
-      line = me ? PY + my : oy + ey,
+      x = me ? PX(d) + mx : o.hoja ? rx + d * 56.5 : ox + d * 56.5 + ex,
+      line = me ? PY + my : o.hoja ? oy : oy + ey,
       Y = t => me ? line - (t - cur) * v : line + (t - cur) * v * .45,
       z = me ? 125 : 55;
     if (o.l) {

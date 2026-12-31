@@ -74,7 +74,7 @@ function judge() {
     if (o.d > 3) {
       done.add(o);
       const hold = Math.max(holdSingMs(), o.l || 0);
-      foe[o.d % 4] = cur + hold;
+      if (!o.hoja) foe[o.d % 4] = cur + hold;
       sing[extraOf(o)?.uid || 'dad'] = { d: o.d % 4, at: cur, to: cur + hold };
     }
     else if (cur - o.t > 160) {

@@ -231,6 +231,7 @@ function hit(d) {
 }
 
 function leave() {
+  screen.orientation?.lock?.('portrait').catch(() => { });
   closeModal();
   stop();
   soltarFondo();

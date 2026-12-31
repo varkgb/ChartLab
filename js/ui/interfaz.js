@@ -40,9 +40,10 @@ async function openStage() {
 });
     btn(box, 'Salir', leave)
   });
-  /* sin bloquear la orientación: se gira solo con CSS y no salta entre vertical y horizontal */
+  /* gira el teléfono de verdad; si no se puede, layout() lo gira con CSS */
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    await screen.orientation.lock('landscape');
   } catch (e) { }
   layout()
 }

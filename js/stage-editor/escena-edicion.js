@@ -150,6 +150,7 @@ function bar() {
   titulo('Escena y vista');
   const g = grupo();
   btn(g, '🗂\nCapas', capas);
+  btn(g, '📦\nObjetos', () => typeof listaObjetos === 'function' && listaObjetos());
   btn(g, '🎯\nElegir capa', () => typeof seleccionarCapa === 'function' && seleccionarCapa());
   btn(g, '⚙\nRitmo', rhythm);
   btn(g, '🔍\n100%', () => { Object.assign(vz, { z: 1, x: 0, y: 0 }); dirty = true; });

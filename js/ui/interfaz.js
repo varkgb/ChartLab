@@ -79,6 +79,7 @@ function pauseMenu() {
     sec('🖼 Escena', [
       ['✏️ Editar escena', () => { closeModal(); edit() }],
       ['➕ Agregar fondo, objeto o personaje', addMenu],
+      ['📦 Objetos (animación on/off y velocidad)', () => typeof listaObjetos === 'function' && listaObjetos()],
       ['🎬 Cinemáticas (inicio/final)', () => typeof cineMenu === 'function' ? cineMenu() : say('Cinemáticas no disponibles')]]);
     sec('🏹 Flechas y vida', [
       ['💀 Instakill, daño y especiales', () => specialMenu()],

@@ -59,6 +59,7 @@ function reset() {
   foe = [0, 0, 0, 0];
   sing = {};
   for (const k in touches) delete touches[k];
+  if (typeof propAnimRun !== 'undefined') for (const k in propAnimRun) delete propAnimRun[k];
   done = new Set(list().filter(o => o.t < from));
   cur = Math.max(-1500, from - 1500);
   dirty = true; /* pinta el frame 0 antes de reproducir */

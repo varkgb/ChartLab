@@ -68,3 +68,46 @@ function rhythm() {
   })
 }
 
+
+/* Lista de objetos/fondos: velocidad de animación y on/off por defecto */
+function listaObjetos() {
+  const props = scene.list.filter(e => e.kind === 'prop' || e.kind === 'bg');
+  full('Objetos y decoraciones', box => {
+    if (!props.length) {
+      el(box, 'div', 'No hay objetos ni fondos todavía. Impórtalos desde Escenario.');
+      btn(box, 'Volver', closeModal);
+      return;
+    }
+    el(box, 'div', 'Velocidad de animación e interruptor ON/OFF (por defecto). En Eventos → PropAnim puedes cambiarlo a mitad de canción.');
+    for (const e of props) {
+      el(box, 'b', (e.kind === 'bg' ? '🖼 Fondo: ' : '📦 ') + (e.name || e.id));
+      const m = media.get(e.uid);
+      const tieneAnim = !!(m?.anims?.length > 1 || (m?.anims?.[0]?.frames?.length > 1));
+      if (!tieneAnim) el(box, 'div', 'Sin animación (imagen fija).');
+      else {
+        el(box, 'div', 'Velocidad animación (1 = normal)');
+        const i = el(box, 'input');
+        i.type = 'number';
+        i.min = 0.1;
+        i.max = 4;
+        i.step = 0.1;
+        i.value = e.idleSpeed || 1;
+        i.onchange = () => {
+          e.idleSpeed = Math.max(0.1, Math.min(4, +i.value || 1));
+          scene.custom = true;
+          saveScene();
+          dirty = true;
+        };
+        const on = e.animOn !== false;
+        const b = btn(box, on ? '▶️ Animación: ON (tocar para apagar)' : '⏸ Animación: OFF (tocar para encender)', () => {
+          e.animOn = e.animOn === false ? true : false;
+          scene.custom = true;
+          saveScene();
+          dirty = true;
+          listaObjetos();
+        }, on ? 'main' : '');
+      }
+    }
+    btn(box, '✔ Listo', closeModal, 'main');
+  });
+}

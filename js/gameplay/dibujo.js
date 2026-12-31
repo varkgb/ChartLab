@@ -153,6 +153,12 @@ function animations(e, frames) {
   return out
 }
 
+/* Estado runtime de animación de props (eventos PropAnim); undefined = usar e.animOn */
+const propAnimRun = {};
+function propAnimActiva(e) {
+  if (e.uid in propAnimRun) return propAnimRun[e.uid];
+  return e.animOn !== false; /* por defecto ON */
+}
 function drawEnt(c, e) {
   if (propHidden(e)) return;
   if (e.kind === 'extra' && !e.png && !media.get(e.mediaUid || e.uid)) return;
@@ -222,7 +228,9 @@ function drawEnt(c, e) {
         R = m.anims.find(q => q.name === 'danceRight'),
         i = Math.floor(tt / beat);
       a = L && R ? (i & 1 ? R : L) : m.anims.find(q => q.name === 'idle') || m.anims[0];
-      t = phase(tt, beat) * (e.idleSpeed || 1)
+      /* Props/fondos: respetar animOn y velocidad; personajes siguen el ritmo */
+      if (!isChar(e) && !propAnimActiva(e)) t = 0;
+      else t = phase(tt, beat) * (e.idleSpeed || 1);
     }
   }
   if (!a) {

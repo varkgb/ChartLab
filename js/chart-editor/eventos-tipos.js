@@ -101,6 +101,20 @@ const
     ChProp: [
       '👁 Mostrar u ocultar un objeto',
       [['name', 'Objeto', 'prop', ''], ['show', 'Qué hace', 'sel', '0', [['0', 'Ocultar'], ['1', 'Mostrar']]]]],
+    PropAnim: [
+      '▶️ Animación de objeto (activar / apagar)',
+      [
+        ['name', 'Objeto', 'prop', ''],
+        ['action', 'Acción', 'sel', 'auto', [
+          ['auto', 'Auto (si está on → apaga; si está off → enciende)'],
+          ['on', 'Forzar animación ON'],
+          ['off', 'Forzar animación OFF']]]]],
+    ChVhs: [
+      '📼 Efecto VHS / estática en pantalla',
+      [
+        ['inten', 'Intensidad (0.1 – 1)', 'num', .45],
+        ['dur', 'Segundos (0 = hasta otro VHS)', 'num', 2],
+        ['color', 'Tinte', 'color', '#88ff88']]],
     ChFollow: [
       '🎥 Objeto sigue la cámara',
       [['name', 'Objeto', 'prop', ''], ['eje', 'Seguimiento', 'sel', 'xy', [['xy', 'Fijo en pantalla (X e Y)'], ['x', 'Solo eje X'], ['y', 'Solo eje Y'], ['no', 'Dejar de seguir']]]]],
@@ -115,9 +129,9 @@ const sec_ = t => (t / 1000).toFixed(2), evName = q => EV[q.e]?.[0] || q.e;
 let evT = 0;
 const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
-  'Pantalla': ['FadeOut', 'FadeIn', 'ChFlash', 'ChFade', 'ChText', 'ChIntro'],
+  'Pantalla': ['FadeOut', 'FadeIn', 'ChVhs', 'ChFlash', 'ChFade', 'ChText', 'ChIntro'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
-  'Personajes y objetos': ['IntroAnim', 'PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar', 'cambiar_turno']
+  'Personajes y objetos': ['IntroAnim', 'PlayAnimation', 'ChMove', 'ChProp', 'PropAnim', 'ChChangeChar', 'cambiar_turno']
 };
 const EVINFO = {
   FocusCamera: 'La cámara mira a un personaje o punto.', ZoomCamera: 'Acerca o aleja la cámara.',
@@ -129,6 +143,8 @@ const EVINFO = {
   ScrollSpeed: 'Flechas más rápidas o lentas.', ChArrow: 'Cambia de lugar las flechas.',
   IntroAnim: 'Antes del 3-2-1: un personaje hace su animación (como Tricky saliendo). Espera los segundos que indiques y opcionalmente reproduce un sonido.',
   PlayAnimation: 'Un personaje hace un gesto.', ChMove: 'Desliza un objeto.', ChProp: 'Aparece o desaparece un objeto.',
+  PropAnim: 'Enciende o apaga la animación de un objeto/decoración en ese momento (como los VHS o props de Expurgation).',
+  ChVhs: 'Efecto de estática/VHS sobre la pantalla (estilo Expurgation).',
   ChChangeChar: 'Otro personaje canta esas flechas desde su sitio. Jugador y enemigo entre sí: intercambian cuerpos.',
   ChFollow: 'El objeto acompaña a la cámara hasta que lo canceles.'
 };

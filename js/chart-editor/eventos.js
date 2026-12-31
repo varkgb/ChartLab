@@ -270,6 +270,33 @@ function overlays(c) {
     c.fillStyle = f.v.color || '#000';
     c.fillRect(-OX, -OT, SW / K, SH / K)
   }
+  const vhs = [...past()].reverse().find(q => q.e === 'ChVhs');
+  if (vhs) {
+    const age = (cur - vhs.t) / 1000, dur = +vhs.v.dur || 0;
+    if (!dur || age < dur) {
+      const inten = Math.min(1, Math.max(0.05, +vhs.v.inten || .45));
+      c.save();
+      c.globalAlpha = inten * 0.55;
+      c.fillStyle = vhs.v.color || '#88ff88';
+      c.fillRect(-OX, -OT, SW / K, SH / K);
+      c.globalAlpha = inten * 0.35;
+      c.fillStyle = '#000';
+      for (let y = -OT; y < SH / K; y += 6) c.fillRect(-OX, y, SW / K, 2);
+      c.globalAlpha = inten * 0.2;
+      for (let i = 0; i < 30; i++) c.fillRect(-OX + Math.random() * (SW / K), -OT + Math.random() * (SH / K), 3 + Math.random() * 10, 1);
+      c.restore();
+      dirty = true;
+    }
+  }
+  for (const q of past()) {
+    if (q.e !== 'PropAnim') continue;
+    const e = scene.list.find(o => o.id === q.v.name || o.uid === q.v.name || o.name === q.v.name);
+    if (!e) continue;
+    const defOn = e.animOn !== false;
+    if (q.v.action === 'on') propAnimRun[e.uid] = true;
+    else if (q.v.action === 'off') propAnimRun[e.uid] = false;
+    else propAnimRun[e.uid] = !defOn;
+  }
   c.globalAlpha = 1;
   if (pop && cur - pop.at < 600 && cur >= pop.at) {
     const img = hudImg[pop.key];
@@ -346,7 +373,7 @@ class ${cls} extends Module {
 }
 
 function eventScript(sn) {
-  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut') && q.e !== 'ChVida' && q.e !== 'IntroAnim');
+  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut' || q.e === 'PropAnim') && q.e !== 'ChVida' && q.e !== 'IntroAnim');
   if (!list.length) return null;
   const col = h => {
     const s = String(h || '#000000').replace('#', '');
@@ -362,6 +389,13 @@ function eventScript(sn) {
       FadeIn: v => `FlxG.camera.fade(${col(v.color || '#000000')}, ${+(v.dur) || 1}, true, null, true);`,
       ChAngle: v => v.mode && v.mode !== 'suave' ? `mecer(${v.angle}, ${v.dur}, ${Math.max(.05, v.every || .25)}, ${v.mode === 'erratico'});` : `FlxTween.tween(FlxG.camera, {angle: ${v.angle}}, ${v.dur || .01});`,
       ChProp: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) p.visible = ${v.show === '1'};`,
+      PropAnim: v => {
+        const act = v.action || 'auto';
+        if (act === 'on') return `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null && p.animation != null) { p.animation.resume(); try { p.animation.play(p.animation.name, true); } catch(e:Dynamic){} }`;
+        if (act === 'off') return `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null && p.animation != null) p.animation.pause();`;
+        return `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null && p.animation != null) { if (p.animation.paused) { p.animation.resume(); } else p.animation.pause(); }`;
+      },
+      ChVhs: v => `vhs(${col(v.color || '#88ff88')}, ${+(v.inten) || .45}, ${+(v.dur) || 2});`,
       ChFollow: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) { ${v.eje === 'xy' ? 'p.cameras = [game.camHUD]; p.scrollFactor.set(0, 0); if (p.width >= 1200) { p.setGraphicSize(FlxG.width, FlxG.height); p.updateHitbox(); p.setPosition(0, 0); } else { p.x += (FlxG.width - 1280) / 2; p.y += (FlxG.height - 720) / 2 - 230; }' : `p.cameras = [game.camGame]; p.scrollFactor.set(${v.eje === 'x' ? 0 : 1}, ${v.eje === 'y' ? 0 : 1});`} }`,
       ChMove: v => `mover(game, ${JSON.stringify(v.name)}, ${v.x}, ${v.y}, ${v.dur || .01});`,
       ChArrow: v => `flechas(game, ${v.who}, ${v.x}, ${v.y}, ${v.dur || .01});`,
@@ -472,6 +506,16 @@ ${list.map((q, i) => `      case ${i}: ${q.d ? `if (${JSON.stringify(q.d)}.index
     PlayState.instance.add(x);
     textos.push(x);
     salir(x, dur, sale);
+  }
+  function vhs(color, inten, dur) {
+    var s = new flixel.FlxSprite();
+    s.makeGraphic(FlxG.width, FlxG.height, color);
+    s.alpha = Math.max(0.05, Math.min(1, inten)) * 0.55;
+    s.cameras = [PlayState.instance.camHUD];
+    s.scrollFactor.set(0, 0);
+    PlayState.instance.add(s);
+    textos.push(s);
+    if (dur > 0) new FlxTimer().start(dur, function(_) { s.visible = false; s.kill(); });
   }
 }
 `

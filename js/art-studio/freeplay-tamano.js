@@ -38,27 +38,36 @@ function freeSize(k, volver) {
     cn.width = 320;
     cn.height = 130;
     cn.style.cssText = 'width:100%;height:auto;aspect-ratio:32/13;flex:none';
-    let n = 0;
-    const
-      pintar = async () => {
-        const t = ++n;
-        let im, f;
-        if (e.freeAnim) {
-          im = await createImageBitmap(e.freeAnim.png);
-          f = parseAtlas(e.freeAnim.xml)[0]        
-} else im = await lienzoFree(e, a);
-        if (t !== n) return;
-        c.imageSmoothingEnabled = false;
-        c.fillStyle = '#1b1430';
-        c.fillRect(0, 0, 320, 130);
-        c.fillStyle = '#4a4560';
-        c.fillRect(40, 25, 270, 60);
-        c.fillStyle = '#fff';
-        c.font = '20px monospace';
-        c.fillText(songName(), 100, 62);
-        const [x, y, w, h] = f ? [f.x, f.y, f.w, f.h] : [0, 0, im.width, im.height], z = f ? 2 * a.s : 2;
-        c.drawImage(im, x, y, w, h, 10, 20, w * z, h * z)
-      };
+    /* la imagen se decodifica una sola vez: los controles responden al instante */
+    let im;
+    const cuadro = e.freeAnim && parseAtlas(e.freeAnim.xml)[0];
+    const pintar = () => {
+      if (!im) return;
+      c.imageSmoothingEnabled = false;
+      c.fillStyle = '#1b1430';
+      c.fillRect(0, 0, 320, 130);
+      c.fillStyle = '#4a4560';
+      c.fillRect(40, 25, 270, 60);
+      c.fillStyle = '#fff';
+      c.font = '20px monospace';
+      c.fillText(songName(), 100, 62);
+      if (cuadro) {
+        const { x, y, w, h } = cuadro, z = 2 * a.s;
+        c.drawImage(im, x, y, w, h, 10, 20, w * z, h * z);
+        return
+      }
+      const S = 32 * a.s, m = (Math.max(32, S) - S) / 2;
+      c.save();
+      c.beginPath();
+      c.rect(10, 20, 310, 110);
+      c.clip();
+      c.drawImage(im, 10 + 2 * (a.x + m), 20 + 2 * (a.y + m), 2 * S, 2 * S);
+      c.restore()
+    };
+    (async () => {
+      im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : new Blob([await square(e.free || e.icon, 128, !e.free)]));
+      pintar()
+    })();
     for (const [p, t, min, max, step] of [['s', 'Tamaño', .25, 3, .05], ['x', 'Mover a los lados', -16, 32, 1], ['y', 'Mover arriba/abajo', -16, 32, 1]]) {
       if (e.freeAnim && p !== 's') continue;
       el(box, 'div', t);
@@ -78,7 +87,6 @@ function freeSize(k, volver) {
       await saveScene();
       volver()    
 }, 'main');
-    btn(box, 'Volver', volver);
-    pintar()
+    btn(box, 'Volver', volver)
   })
 }

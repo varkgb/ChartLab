@@ -61,7 +61,7 @@ function archivosCancion() {
           generatedBy: by,
           ...extra        
 };
-      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs)]));
+      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).map(o => o.hoja ? { t: o.t, d: 4 + o.d % 4, l: o.l || 0, k: 'tercera:' + (o.k?.slice(6) || '') } : o)]));
       const
         chart = {
           version: '2.0.0',

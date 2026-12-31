@@ -1,6 +1,6 @@
 /* ---------- eventos ---------- */
 const
-  EASE = [['linear', 'Suave parejo'], ['INSTANT', 'De golpe']],
+  EASE = [['linear', 'Movimiento suave'], ['INSTANT', 'Rústico (de golpe)']],
   CH = [['0', 'Jugador'], ['1', 'Enemigo'], ['2', 'GF']],
   TG = [['bf', 'Jugador'], ['dad', 'Enemigo'], ['gf', 'GF']];
 /* campo: [clave, texto, tipo, valor inicial, opciones] ; sec = segundos que se guardan como steps */

@@ -69,12 +69,15 @@ function eventEdit(q, isNew) {
 });
     btn(box, 'Volver', eventList)
   });
+  if (typeof q.v === 'number') q.v = { char: q.v };
+  const propia = ['FocusCamera', 'ZoomCamera'].includes(q.e) && q.v && Object.keys(q.v).length > 0 && !['linear', 'INSTANT'].includes(q.v.ease);
   full(def[0], box => {
     const at = q.e === 'ChVida' ? { value: sec_(q.t) } : inp_(box, 'Segundo', 'number', sec_(q.t)), get = [];
     for (const [k, label, type, d, opts] of def[1]) {
       let c;
       const old = q.v?.[k];
-      if (type === 'sel') c = sel_(box, label, opts, String(old ?? d));
+      if (k === 'ease' && propia) c = sel_(box, label, [...opts, ['_def', 'Por defecto (la del chart importado)']], '_def');
+      else if (type === 'sel') c = sel_(box, label, opts, String(old ?? d));
       else if (type === 'charfrom' || type === 'charto') {
         const chars = scene.list.filter(isChar);
         const optsC = chars.map(e => [e.uid, e.kind === 'extra' ? (e.name || e.id || 'Extra') : (LABEL[e.kind] || e.kind)]);
@@ -101,6 +104,10 @@ function eventEdit(q, isNew) {
         v[k] = type === 'num' ? +c.value : type === 'sec' ? +(c.value * bpm() / 15).toFixed(2) : c.value
       }
       if ('char' in v) v.char = +v.char;
+      if (v.ease === '_def') {
+        for (const k of ['ease', 'duration']) if (q.v[k] === undefined) delete v[k]; else if (k === 'ease') v.ease = q.v.ease;
+        if (q.v.easeDir) v.easeDir = q.v.easeDir
+      }
       if (q.e === 'PlayAnimation') v.force = true;
       if (q.e === 'ZoomCamera') v.mode = 'stage';
       if (q.e === 'ScrollSpeed') {
@@ -132,7 +139,12 @@ function camNow() {
       lerp = (a, b, d) => a + (b - a) * (d > 0 ? 1 - (1 - Math.min(1, age / d)) ** 3 : 1),
       steps = v.ease === 'INSTANT' ? 0 : (v.duration || 0) * 15 / bpm();
     if (q.e === 'FocusCamera') {
-      const tx = (v.char === 0 ? -130 : v.char === 1 ? 130 : 0) - (v.x || 0), ty = -(v.y || 0);
+      const f = typeof v === 'number' ? { char: v } : v, p = ent(['bf', 'dad', 'gf'][+(f.char ?? 0)]);
+      let tx = +f.x || 0, ty = +f.y || 0;
+      if (p) {
+        const [px, py, pw, ph] = rect(p), [ox, oy] = p.camOff || CAM_DEF[p.kind] || [0, 0];
+        tx += px + pw / 2 + ox - 640; ty += py + ph / 2 + oy - 360
+      }
       const s = !v.ease || v.ease === 'CLASSIC' ? .8 : steps;
       x = lerp(x, tx, s);
       y = lerp(y, ty, s)
@@ -154,7 +166,7 @@ function camNow() {
 }
   }
   if (playing && rate > 0 && cur > 0) z += .015 * pow * Math.max(0, 1 - phase(cur, rate * 60000 / bpm()) / 300);
-  return { x: x + sx, y: y + sy, z, ang }
+  return { x: sx - x * z, y: sy - y * z, z, ang }
 }
 
 function desp(tipo, quien) {

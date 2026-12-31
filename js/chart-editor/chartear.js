@@ -233,7 +233,7 @@ function carrilesMenu(act) {
   modal('Carriles extra', (box, close) => {
     const tabs = el(box, 'div', null, 'grid');
     for (const q of L) btn(tabs, q.nombre, () => carrilesMenu(q.id), q === h ? 'main' : undefined);
-    btn(tabs, '➕ Nuevo', () => {
+    if (!L.length) btn(tabs, '➕ Nuevo', () => {
       let n = 1;
       while (L.some(q => q.id === 'custom' + n)) n++;
       L.push({ id: 'custom' + n, nombre: 'Carril ' + n, quien: '' });
@@ -285,3 +285,65 @@ addEventListener('load', () => {
   b.onclick = () => { stop(); carrilesMenu() };
   $('auto').after(b)
 });
+
+/* juego base: tercera línea de flechas para el carril extra */
+function terceraScript(id) {
+  return `import flixel.FlxG;
+import funkin.Conductor;
+import funkin.data.notestyle.NoteStyleRegistry;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.play.notes.Strumline;
+
+class Tercera${id.replace(/[^a-z0-9]/g, '')} extends Module {
+  var notas = [];
+  var linea = null;
+  var juego = null;
+  var cargar = false;
+  function new() { super("${id}-tercera"); }
+  override function onSongLoaded(event) {
+    super.onSongLoaded(event);
+    if (event.id != "${id}") return;
+    var otras = [];
+    notas = [];
+    for (n in event.notes) {
+      if (n.kind != null && StringTools.startsWith(n.kind, "tercera:")) notas.push(n); else otras.push(n);
+    }
+    event.notes = otras;
+    cargar = true;
+  }
+  override function onUpdate(event) {
+    super.onUpdate(event);
+    var game = PlayState.instance;
+    if (game == null || game.currentSong == null || game.currentSong.id != "${id}") return;
+    var rival = game.opponentStrumline;
+    if (rival == null || game.currentStage == null) return;
+    if (juego != game) { juego = game; linea = null; }
+    if (linea == null) {
+      linea = new Strumline(NoteStyleRegistry.instance.fetchEntry("funkin"), false, rival.scrollSpeed);
+      if (game.playerStrumline.y > FlxG.height / 2) {
+        linea.x = FlxG.width - rival.x - 448;
+        linea.y = rival.y;
+      } else {
+        linea.x = (FlxG.width - 448) / 2;
+        linea.y = rival.y > FlxG.height / 2 ? rival.y - 140 : rival.y + 140;
+      }
+      linea.cameras = [game.camHUD];
+      linea.zIndex = rival.zIndex;
+      game.add(linea);
+      cargar = true;
+    }
+    if (cargar) { linea.clean(); linea.applyNoteData(notas); cargar = false; }
+    for (note in linea.notes.members) {
+      if (note == null || !note.alive || note.hasBeenHit || Conductor.instance.songPosition < note.strumTime) continue;
+      var dir = note.noteData.data % 4;
+      var nombre = note.noteData.kind.substr(8);
+      var quien = nombre == "" ? game.currentStage.getDad() : game.currentStage.getNamedProp(nombre);
+      if (quien != null) quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][dir], true);
+      linea.playConfirm(dir);
+      linea.hitNote(note);
+    }
+  }
+}
+`
+}

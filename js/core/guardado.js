@@ -438,6 +438,7 @@ async function saveZip() {
       await mecExport(add, id);
       await cineExport(add, id);
       drenExport(add, id);
+      if (events.some(q => q.d)) add(`scripts/${id}-dificultad.hxc`, enc(difScript(id)));
       const code = eventScript(id);
       if (code) add(`scripts/${id}-eventos.hxc`, enc(code));
       if (DIFS.some(k => notes[k].some(o => o.hoja))) add(`scripts/${id}-tercera.hxc`, enc(terceraScript(id)));

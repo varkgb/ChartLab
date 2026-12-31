@@ -822,17 +822,17 @@ function velNow() {
 }
 const PX_MS = .45; /* constante de V-Slice */
 const aJuego = v => +(v / PX_MS).toFixed(3), deJuego = v => +(v * PX_MS).toFixed(3);
-const evDeJuego = q => q.e === 'ScrollSpeed' && q.v?.absolute ? { ...q, v: { ...q.v, scroll: deJuego(q.v.scroll) } } : q;
+const evDeJuego = q => q.v?.modlabDif ? (({ modlabDif, ...v }) => evDeJuego({ ...q, v, d: modlabDif.split(',') }))(q.v) : q.e === 'ScrollSpeed' && q.v?.absolute ? { ...q, v: { ...q.v, scroll: deJuego(q.v.scroll) } } : q;
 const FIJOS = ['FocusCamera', 'ZoomCamera', 'ScrollSpeed', 'SetCameraBop', 'ChMove', 'ChArrow', 'ChFollow', 'ChChangeChar', 'ChAngle', 'ChProp'];
 /* lo puesto al inicio (<= 50 ms) ya está aplicado desde el frame 0 */
 /* mientras suena la canción, la lista se calcula una sola vez por cuadro */
 let pastT, pastE, pastN, pastR;
 const past = () => {
-  if (playing && pastT === cur && pastE === events && pastN === events.length) return pastR;
+  if (playing && pastT === cur && pastE === events && pastN === events.length + difAct()) return pastR;
   pastT = playing ? cur : NaN;
   pastE = events;
-  pastN = events.length;
-  return pastR = events
+  pastN = events.length + difAct();
+  return pastR = evAqui()
   .filter(q => q.t <= cur || (q.t <= 50 && (FIJOS.includes(q.e) || q.e === 'ChFade')))
   .sort((a, b) => a.t - b.t)
   .map(q => q.t > 50 ? q : FIJOS.includes(q.e) ? { ...q, t: -1e9 } : q.e === 'ChFade' && cur < q.t ? { ...q, t: cur } : q)

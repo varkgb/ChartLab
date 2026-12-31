@@ -440,6 +440,7 @@ async function saveZip() {
       drenExport(add, id);
       const code = eventScript(id);
       if (code) add(`scripts/${id}-eventos.hxc`, enc(code));
+      if (DIFS.some(k => notes[k].some(o => o.hoja))) add(`scripts/${id}-tercera.hxc`, enc(terceraScript(id)));
       for (const k in KINDS) if (DIFS.some(d => notes[d].some(o => o.k === k))) used.add(k)
     }
     ids.sort((a, b) => orden.indexOf(a) - orden.indexOf(b));

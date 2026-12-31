@@ -62,11 +62,11 @@ let W = 0, H = 0, G, spr = [], dirty = true, off = null, maxL = 0, lastSeek = 0;
 
 const
   geo = () => {
-    const w = W / 8;
+    const w = W / nCols();
     /* px de prueba = spd directo para igualar scrollSpeed del juego (sin factor extra) */
     return { W, H, w, line: testing ? H - 70 : H * .25, px: testing ? (+$('spd').value || 1) * H / 720 : w * 1.1 / (15000 / bpm()) }
   };
-const lane = d => d < 4 ? { x: W * .4 + (d + .5) * W * .15, w: W * .15 } : { x: (d - 3.5) * W * .1, w: W * .1 };
+const lane = (d, x3) => d >= 4 && carrilX() ? { x: (d - 3.5 + (x3 ? 4 : 0)) * W * .05, w: W * .05 } : d < 4 ? { x: W * .4 + (d + .5) * W * .15, w: W * .15 } : { x: (d - 3.5) * W * .1, w: W * .1 };
 
 new ResizeObserver(resize).observe(cv);
 
@@ -161,18 +161,19 @@ cv.onpointerup = cv.onpointercancel = e => {
     down = null;
     return  
 }
-  const { w, line, px } = geo(), col = Math.min(7, Math.floor(down.x / w)), d = col < 4 ? col + 4 : col - 4;
+  const { w, line, px } = geo(), col = Math.min(nCols() - 1, Math.floor(down.x / w)), x = col > 7 ? carrilX() : null, d = x ? col - 4 : col < 4 ? col + 4 : col - 4;
   const
-    gb = col < 4 ? bpmFoe() : bpm(),
+    gb = col < 4 || x ? bpmFoe() : bpm(),
     s = 240000 / gb / +$('snap').value,
     raw = cur + (down.y - line) / px,
     t = +(Math.round(raw / s) * s).toFixed(3);
   down = null;
   if (t < 0) return;
   snapshot();
-  const L = list(), i = L.findIndex(o => !o.hoja && o.d === d && Math.abs(o.t - raw) < s * .6);
+  const L = list(), i = L.findIndex(o => o.hoja === x?.id && o.d === d && Math.abs(o.t - raw) < s * .6);
   if (i >= 0) L.splice(i, 1); else {
     const o = { t, d };
+    if (x) { o.hoja = x.id; if (x.quien) o.k = x.quien }
     if ($('ntype').value && d < 4) o.k = $('ntype').value;
     const h = +$('hold').value;
     if (h) {
@@ -354,6 +355,11 @@ function aplicarChart(j) {
       const nk = normalizarKindNota(o.k);
       if (nk) n.k = nk;
       else if (o.k && o.k !== 'normal') n.k = o.k;
+      if (o.k?.startsWith('tercera:')) {
+        const L = scene.carriles || (scene.carriles = []), quien = o.k.slice(8) ? 'canta-' + o.k.slice(8) : '';
+        if (!L.length) L.push({ id: 'custom1', nombre: 'Carril 1', quien });
+        n.hoja = L[0].id; delete n.k; if (quien) n.k = quien;
+      }
       return n;
     });
   }

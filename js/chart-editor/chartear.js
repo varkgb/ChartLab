@@ -5,7 +5,7 @@ function record(who) {
     beat = 60000 / tempo,
     press = {},
     fresh = new Set();
-  const mine = o => o.d >= who.base && o.d < who.base + 4 && (who.base === 0 || (o.k || '') === (who.kind || ''));
+  const mine = o => who.uni ? !!o.uni : who.hoja ? o.hoja === who.hoja : !o.hoja && o.d >= who.base && o.d < who.base + 4 && (who.base === 0 || (o.k || '') === (who.kind || ''));
   const L = list();
   snapshot();
   let open = true;
@@ -69,13 +69,15 @@ function record(who) {
     const b = btns[i], key = id + ':' + i;
     if (press[key]) return;
     const t = junto ?? soft(Math.max(0, playing ? clock() : cur)), d = who.base + i;
-    const at = L.findIndex(o => mine(o) && o.d === d && Math.abs(o.t - t) < step * .6);
+    const at = L.findIndex(o => mine(o) && o.d % 4 === i && Math.abs(o.t - t) < step * .6);
     if (at >= 0) {
       if (fresh.has(L[at])) return;
       L.splice(at, 1)    
 }
     const o = { t, d };
     if (who.kind) o.k = who.kind;
+    if (who.uni) o.uni = true;
+    if (who.hoja) o.hoja = who.hoja;
     L.push(o);
     L.sort((a, b) => a.t - b.t);
     fresh.add(o);
@@ -201,3 +203,76 @@ function record(who) {
   paint()
 }
 
+
+/* cada nota guarda su owner; las unificadas siguen al último cambiar_turno */
+function marcarDuenos() {
+  const extras = scene.list.filter(q => q.kind === 'extra');
+  const turnos = events.filter(q => q.e === 'cambiar_turno').sort((a, b) => a.t - b.t);
+  for (const dif of DIFS) for (const o of notes[dif] || []) {
+    if (o.uni) {
+      let quien = 'player';
+      for (const q of turnos) if (q.t <= o.t + 1) quien = q.v.quien;
+      o.d = o.d % 4 + (quien === 'player' ? 0 : 4);
+      if (quien.startsWith('canta-')) o.k = quien;
+      else if (o.k?.startsWith('canta-')) delete o.k
+    }
+    const i = extras.findIndex(e => o.k === 'canta-' + e.id);
+    o.owner = o.hoja || (i >= 0 ? 'custom-' + extras[i].id : o.d < 4 ? 'player' : 'opponent')
+  }
+}
+const guardarSinDueno = save;
+save = function (...a) {
+  marcarDuenos();
+  return guardarSinDueno.apply(this, a)
+};
+
+/* ---------- carriles extra: una hoja de 4 carriles por pestaña ---------- */
+function carrilesMenu(act) {
+  const L = scene.carriles || (scene.carriles = []), h = L.find(q => q.id === act) || L[0];
+  const susNotas = fn => DIFS.forEach(d => notes[d].forEach(o => o.hoja === h.id && fn(o)));
+  modal('Carriles extra', (box, close) => {
+    const tabs = el(box, 'div', null, 'grid');
+    for (const q of L) btn(tabs, q.nombre, () => carrilesMenu(q.id), q === h ? 'main' : undefined);
+    btn(tabs, '➕ Nuevo', () => {
+      let n = 1;
+      while (L.some(q => q.id === 'custom' + n)) n++;
+      L.push({ id: 'custom' + n, nombre: 'Carril ' + n, quien: '' });
+      saveScene();
+      carrilesMenu('custom' + n)
+    });
+    if (h) {
+      el(box, 'div', 'Nombre');
+      const i = el(box, 'input');
+      i.type = 'text';
+      i.value = h.nombre;
+      i.onchange = () => {
+        h.nombre = i.value.trim() || h.nombre;
+        saveScene();
+        carrilesMenu(h.id)
+      };
+      const s = sel_(box, 'Personaje que canta', [['', '(ninguno: canta el enemigo)'],
+        ...scene.list.filter(e => e.kind === 'extra').map(e => ['canta-' + e.id, e.name])], h.quien);
+      s.onchange = () => {
+        h.quien = s.value;
+        susNotas(o => s.value ? o.k = s.value : delete o.k);
+        saveScene();
+        save()
+      };
+      btn(box, '⏺ Chartear este carril', () => {
+        if (!aud.inst && !aud.voices) return say('Primero carga la música.');
+        close();
+        record({ base: 4, name: h.nombre, kind: h.quien, hoja: h.id })
+      }, 'main');
+      btn(box, '🗑 Borrar carril y sus notas', () => {
+        if (!confirm('¿Borrar «' + h.nombre + '» y sus notas?')) return;
+        snapshot();
+        for (const d of DIFS) notes[d] = notes[d].filter(o => o.hoja !== h.id);
+        L.splice(L.indexOf(h), 1);
+        saveScene();
+        save();
+        carrilesMenu('')
+      })
+    }
+    btn(box, 'Cerrar', close)
+  }, { replace: act !== undefined })
+}

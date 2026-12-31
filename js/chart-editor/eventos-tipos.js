@@ -99,7 +99,7 @@ const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
   'Pantalla': ['ChFlash', 'ChFade', 'ChText', 'ChIntro'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
-  'Personajes y objetos': ['PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar']
+  'Personajes y objetos': ['PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar', 'cambiar_turno']
 };
 const EVINFO = {
   FocusCamera: 'La cámara mira a un personaje o punto.', ZoomCamera: 'Acerca o aleja la cámara.',
@@ -115,3 +115,11 @@ function evCats() {
   const usados = Object.values(EVCATS).flat(), otros = Object.keys(EV).filter(k => !usados.includes(k));
   return otros.length ? { ...EVCATS, Otros: otros } : EVCATS
 }
+
+/* ---------- cambiar_turno: a quién van las notas del modo Unificado ---------- */
+EV.cambiar_turno = ['🎤 Cambiar turno', [['quien', '¿Quién canta desde aquí?', 'sel', 'player']]];
+Object.defineProperty(EV.cambiar_turno[1][0], 4, {
+  get: () => [['player', 'Jugador'], ['opponent', 'Enemigo'],
+    ...scene.list.filter(q => q.kind === 'extra').map(e => ['canta-' + e.id, e.name])]
+});
+EVINFO.cambiar_turno = 'Las notas unificadas que sigan son de este personaje.';

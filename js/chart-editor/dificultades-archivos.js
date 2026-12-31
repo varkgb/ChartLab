@@ -1,6 +1,7 @@
 /* ---------- archivos de la canción (normal, erect y Pico Mix) ---------- */
 let picoPropios = new Set();
 function archivosCancion() {
+  marcarDuenos();
   const name = songName(), id = slug(name) || 'cancion', by = 'ModLab';
   const q = mod.songs.find(q => q.id === mod.cur), cfg = cfgOf(q, notes);
   let base = BASE.filter(k => cfg.difs[k]);

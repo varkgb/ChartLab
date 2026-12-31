@@ -1,5 +1,5 @@
 function camEvents(flechas = notes[source()]) {
-  const base_ = events.filter(q => !q.e.startsWith('Ch'));
+  const base_ = events.filter(q => !q.e.startsWith('Ch') && q.e !== 'cambiar_turno');
   if (base_.some(q => q.e === 'FocusCamera')) return base_.map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, absolute: true } } : q);
   const out = base_.map(q => q.e === 'ScrollSpeed' ? { ...q, v: { ...q.v, absolute: true } } : q);
   let prev = null;

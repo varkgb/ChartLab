@@ -209,9 +209,13 @@ async function songFiles(add) {
           out.frameRate = Math.max(1, Math.round((a.frameRate || 24) * e.idleSpeed));
         return out;
       });
+      /* sin deathLoop/deathConfirm el juego base repite el sonido de Retry sin parar */
+      const tiene = n => json.animations.find(a => a.name === n), caida = tiene('firstDeath');
+      if (caida) for (const n of ['deathLoop', 'deathConfirm'])
+        if (!tiene(n)) json.animations.push({ ...(tiene('deathLoop') || caida), name: n, looped: false });
       if (e.danceEvery) json.danceEvery = e.danceEvery;
       if (moved && m.anims.some(a => a.own)) json.renderType = 'multisparrow';
-      if (e.icon) json.healthIcon = { ...json.healthIcon, id: e.id };
+      if (e.icon) json.healthIcon = { ...json.healthIcon, id: e.id, ...(e.iconAdj && { scale: e.iconAdj.s, flipX: e.iconAdj.flip }) };
       json.scale = r(e.s);
       json.flipX = e.kind === 'bf' ? !e.flip : e.flip;
       add('data/characters/' + e.id + '.json', enc(json));
@@ -264,7 +268,7 @@ async function songFiles(add) {
     if (a) Object.assign(prop, {
       animType: 'sparrow',
       animations: [
-        { name: 'idle', prefix: exactPrefix(a), offsets: a.offsets },
+        { name: 'idle', prefix: exactPrefix(a), offsets: a.offsets, ...((e.idleSpeed || 1) !== 1 && { frameRate: Math.max(1, Math.round((a.fps || 24) * e.idleSpeed)) }) },
         ...m.anims.filter(q => SING.includes(q.name)).map(q => ({ name: q.name, prefix: exactPrefix(q), offsets: q.offsets }))],
       startingAnimation: 'idle',
       danceEvery: e.danceEvery || 1    

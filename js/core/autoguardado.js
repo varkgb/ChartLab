@@ -3,7 +3,8 @@
   let t, ocupado = 0;
   const ya = () => {
     clearTimeout(t);
-    if (window.listo && !ocupado) {
+    /* guardar en plena canción la traba: se hace después, en pausa o al salir */
+    if (window.listo && !ocupado && (!playing || document.hidden)) {
       save();
       saveScene()    
 }  

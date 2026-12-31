@@ -39,10 +39,21 @@ const
         ['dur', 'Segundos en pantalla', 'num', 2],
         ['out', 'Segundos para desaparecer (0 = de golpe)', 'num', .5]]],
     ChFade: [
-      '🌑 Oscurecer o aclarar',
+      '🌑 Oscurecer o aclarar (legacy)',
       [
         ['mode', 'Qué hace', 'sel', 'out', [['out', 'Oscurecer'], ['in', 'Volver a aclarar']]],
+        ['color', 'Color de la pantalla', 'color', '#000000'],
         ['dur', 'Segundos', 'num', 1]]],
+    FadeOut: [
+      '⬛ Fade out (oscurecer)',
+      [
+        ['color', 'Color final (negro, rojo…)', 'color', '#000000'],
+        ['dur', 'Segundos hasta llenar la pantalla', 'num', 1]]],
+    FadeIn: [
+      '⬜ Fade in (aclarar)',
+      [
+        ['color', 'Color desde el que aclara', 'color', '#000000'],
+        ['dur', 'Segundos hasta quitar el color', 'num', 1]]],
     ChAngle: [
       '🌀 Girar la cámara',
       [
@@ -97,14 +108,17 @@ const sec_ = t => (t / 1000).toFixed(2), evName = q => EV[q.e]?.[0] || q.e;
 let evT = 0;
 const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
-  'Pantalla': ['ChFlash', 'ChFade', 'ChText', 'ChIntro'],
+  'Pantalla': ['FadeOut', 'FadeIn', 'ChFlash', 'ChFade', 'ChText', 'ChIntro'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
   'Personajes y objetos': ['PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar', 'cambiar_turno']
 };
 const EVINFO = {
   FocusCamera: 'La cámara mira a un personaje o punto.', ZoomCamera: 'Acerca o aleja la cámara.',
   SetCameraBop: 'La cámara salta con el ritmo.', ChAngle: 'Inclina o mece la cámara.', ChShake: 'La pantalla tiembla.',
-  ChFlash: 'Un destello de color.', ChFade: 'Va a negro o vuelve.', ChText: 'Escribe un mensaje.', ChIntro: 'Título grande animado.',
+  ChFlash: 'Un destello de color.', ChFade: 'Va a negro o vuelve (legacy).',
+  FadeOut: 'Oscurece la pantalla al color elegido (puedes usarlo en cualquier momento).',
+  FadeIn: 'Aclara desde el color elegido hasta ver el escenario.',
+  ChText: 'Escribe un mensaje.', ChIntro: 'Título grande animado.',
   ScrollSpeed: 'Flechas más rápidas o lentas.', ChArrow: 'Cambia de lugar las flechas.',
   PlayAnimation: 'Un personaje hace un gesto.', ChMove: 'Desliza un objeto.', ChProp: 'Aparece o desaparece un objeto.',
   ChChangeChar: 'Otro personaje canta esas flechas desde su sitio. Jugador y enemigo entre sí: intercambian cuerpos.',

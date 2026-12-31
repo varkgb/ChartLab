@@ -353,39 +353,58 @@ function aplicarMetadata(j) {
 }
 
 function aplicarChart(j) {
-  if (!j.notes || !DIFS.some(k => j.notes[k])) throw Error('No parece un chart.json de V-Slice (falta notes)');
-  const soloErect = !['easy', 'normal', 'hard'].some(k => j.notes[k]);
-  /* copiar notas normalizando kinds dañinos */
+  if (!j.notes || typeof j.notes !== 'object') throw Error('No parece un chart.json de V-Slice (falta notes)');
+  /* Acepta cualquier dificultad (hard solo, erect, etc.) aunque no esté en DIFS base */
+  const keys = Object.keys(j.notes).filter(k => Array.isArray(j.notes[k]));
+  if (!keys.length) throw Error('El chart no tiene listas de notas');
+  const soloErect = !['easy', 'normal', 'hard'].some(k => (j.notes[k] || []).length);
+  /* copiar notas normalizando kinds dañinos y forzando números */
   const incoming = {};
-  for (const dif of Object.keys(j.notes)) {
+  for (const dif of keys) {
     incoming[dif] = (j.notes[dif] || []).map(o => {
-      const n = { t: o.t, d: o.d, l: o.l || 0 };
-      const nk = normalizarKindNota(o.k);
+      if (!o || typeof o !== 'object') return null;
+      const n = { t: +o.t || 0, d: +o.d || 0, l: +o.l || 0 };
+      const rawK = o.k ?? o.kind ?? o.type ?? '';
+      const nk = normalizarKindNota(rawK);
       if (nk) n.k = nk;
-      else if (o.k && o.k !== 'normal') n.k = o.k;
-      if (o.k?.startsWith('tercera:')) {
-        const L = scene.carriles || (scene.carriles = []), quien = o.k.slice(8) ? 'canta-' + o.k.slice(8) : '';
+      else if (rawK && rawK !== 'normal' && rawK !== 'default') n.k = String(rawK);
+      if (String(rawK).startsWith('tercera:')) {
+        const L = scene.carriles || (scene.carriles = []), quien = String(rawK).slice(8) ? 'canta-' + String(rawK).slice(8) : '';
         if (!L.length) L.push({ id: 'custom1', nombre: 'Carril 1', quien });
         n.hoja = L[0].id; delete n.k; if (quien) n.k = quien;
       }
       return n;
-    });
+    }).filter(Boolean);
   }
-  notes = soloErect ? { ...notes, ...incoming } : { ...vacias(), erect: notes.erect, nightmare: notes.nightmare, ...incoming };
+  notes = soloErect ? { ...notes, ...incoming } : { ...vacias(), erect: notes.erect || [], nightmare: notes.nightmare || [], ...incoming };
   if (!soloErect) events = (j.events || []).map(evDeJuego);
   for (const k in speeds) {
     const s = j.scrollSpeed?.[k] || j.scrollSpeed?.default;
     if (s) speeds[k] = deJuego(s);
   }
-  $('spd').value = speeds[$('dif').value];
+  /* Cambiar a la dificultad que tenga más notas (ej. chart solo hard → seleccionar hard) */
+  const mejor = Object.keys(incoming).sort((a, b) => (incoming[b]?.length || 0) - (incoming[a]?.length || 0))[0];
+  if (mejor) {
+    const sel = $('dif');
+    if (sel && ![...sel.options].some(o => o.value === mejor || o.textContent === mejor)) {
+      const opt = document.createElement('option');
+      opt.value = mejor;
+      opt.textContent = mejor;
+      sel.append(opt);
+    }
+    if (sel) sel.value = mejor;
+  }
+  $('spd').value = speeds[$('dif').value] || speeds[mejor] || 1.6;
   cur = 0;
   hist = [];
   window.Hist?.chart.reinicia();
   fit();
   const hallados = registrarEspecialesDeNotas(notes);
   save();
+  dirty = true;
+  const total = Object.values(incoming).reduce((a, b) => a + b.length, 0);
   const esp = Object.entries(hallados).map(([k, n]) => `${k}×${n}`).join(', ');
-  return `Chart: ${Object.values(incoming).reduce((a, b) => a + b.length, 0)} notas` + (esp ? `. Especiales: ${esp}` : '. Sin notas insta-kill/daño/veneno');
+  return `Chart: ${total} notas en «${mejor || '?'}»` + (esp ? `. Especiales: ${esp}` : '. Sin notas insta-kill/daño/veneno');
 }
 
 $('open').onchange = async e => {

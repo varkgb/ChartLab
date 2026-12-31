@@ -250,11 +250,12 @@ function overlays(c) {
       c.fillText(v.text, 640, ty, 1200)
     }
   }
-  const f = past().filter(q => q.e === 'ChFade').pop();
+  const f = past().filter(q => q.e === 'ChFade' || q.e === 'FadeOut' || q.e === 'FadeIn').pop();
   if (f) {
     const p = Math.min(1, (cur - f.t) / 1000 / (f.v.dur || .01));
-    c.globalAlpha = f.v.mode === 'out' ? p : 1 - p;
-    c.fillStyle = '#000';
+    const out = f.e === 'FadeOut' || (f.e === 'ChFade' && f.v.mode === 'out');
+    c.globalAlpha = out ? p : 1 - p;
+    c.fillStyle = f.v.color || '#000';
     c.fillRect(-OX, -OT, SW / K, SH / K)
   }
   c.globalAlpha = 1;
@@ -276,15 +277,20 @@ function overlays(c) {
 }
 
 function eventScript(sn) {
-  const list = events.filter(q => q.e.startsWith('Ch') && q.e !== 'ChVida');
+  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut') && q.e !== 'ChVida');
   if (!list.length) return null;
-  const col = h => '0xFF' + h.slice(1).toUpperCase();
+  const col = h => {
+    const s = String(h || '#000000').replace('#', '');
+    return '0xFF' + (s.length === 6 ? s : '000000').toUpperCase();
+  };
   const
     code = {
       ChShake: v => `FlxG.camera.shake(${v.power * .002}, ${v.dur});`,
       ChFlash: v => `game.camHUD.flash(${col(v.color)}, ${v.dur});`,
       ChText: v => `texto(${JSON.stringify(v.text).replace(/\$/g, '')}, ${col(v.color)}, ${v.size}, ${v.y}, ${v.dur}, ${v.out || 0});`,
-      ChFade: v => `FlxG.camera.fade(0xFF000000, ${v.dur}, ${v.mode === 'in'}, null, true);`,
+      ChFade: v => `FlxG.camera.fade(${col(v.color || '#000000')}, ${v.dur}, ${v.mode === 'in'}, null, true);`,
+      FadeOut: v => `FlxG.camera.fade(${col(v.color || '#000000')}, ${+(v.dur) || 1}, false, null, true);`,
+      FadeIn: v => `FlxG.camera.fade(${col(v.color || '#000000')}, ${+(v.dur) || 1}, true, null, true);`,
       ChAngle: v => v.mode && v.mode !== 'suave' ? `mecer(${v.angle}, ${v.dur}, ${Math.max(.05, v.every || .25)}, ${v.mode === 'erratico'});` : `FlxTween.tween(FlxG.camera, {angle: ${v.angle}}, ${v.dur || .01});`,
       ChProp: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) p.visible = ${v.show === '1'};`,
       ChFollow: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) { ${v.eje === 'xy' ? 'p.cameras = [game.camHUD]; p.scrollFactor.set(0, 0); if (p.width >= 1200) { p.setGraphicSize(FlxG.width, FlxG.height); p.updateHitbox(); p.setPosition(0, 0); } else { p.x += (FlxG.width - 1280) / 2; p.y += (FlxG.height - 720) / 2 - 230; }' : `p.cameras = [game.camGame]; p.scrollFactor.set(${v.eje === 'x' ? 0 : 1}, ${v.eje === 'y' ? 0 : 1});`} }`,

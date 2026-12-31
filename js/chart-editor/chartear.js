@@ -288,7 +288,8 @@ addEventListener('load', () => {
 
 /* juego base: tercera línea de flechas para el carril extra */
 function terceraScript(id) {
-  return `import flixel.FlxG;
+  return `import StringTools;
+import flixel.FlxG;
 import funkin.Conductor;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.modding.module.Module;

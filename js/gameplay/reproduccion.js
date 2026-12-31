@@ -75,8 +75,14 @@ function judge() {
     if (o.d > 3) {
       done.add(o);
       const hold = Math.max(holdSingMs(), o.l || 0);
-      if (!o.hoja) foe[o.d % 4] = cur + hold;
-      sing[extraOf(o)?.uid || 'dad'] = { d: o.d % 4, at: cur, to: cur + hold };
+      const quien = extraOf(o);
+      if (!o.hoja && !quien) foe[o.d % 4] = cur + hold;
+      sing[quien?.uid || quien?.kind || 'dad'] = { d: o.d % 4, at: cur, to: cur + hold };
+    } else if (typeof esKindCanto === 'function' && esKindCanto(o.k)) {
+      done.add(o);
+      const hold = Math.max(holdSingMs(), o.l || 0);
+      const quien = extraOf(o) || scene.list.find(e => e.kind === 'gf');
+      sing[quien?.uid || quien?.kind || 'gf'] = { d: o.d % 4, at: cur, to: cur + hold };
     }
     else if (cur - o.t > 160) {
       done.add(o);
@@ -116,13 +122,14 @@ const HOLD_SING_MS = 650; /* valor por defecto; usar holdSingMs() en runtime */
 
 function cfgNota(o) {
   const k = o.k || '';
+  if (typeof esKindCanto === 'function' ? esKindCanto(k) : /^(gfsing|gf-sing|canta-|tercera:)/i.test(k)) return null;
   return (mod.specialCfg && mod.specialCfg[k]) || (
     k === 'instakill' ? { efecto: 'kill' } :
     k === 'hurt' ? { efecto: 'dano', dano: 20, anim: 'seco' } :
     k === 'heal' ? { efecto: 'heal', cura: 15, anim: 'fluido' } :
     k === 'musthit' ? { efecto: 'musthit' } :
-    /kill|death|mine/i.test(k) ? { efecto: 'kill' } :
-    /hurt|damage|veneno|poison/i.test(k) ? { efecto: 'dano', dano: 20, anim: 'seco' } :
+    /^(kill|death|mine)$/i.test(k) || /insta[-_]?kill|death[-_]?note/i.test(k) ? { efecto: 'kill' } :
+    /^(hurt|damage)$/i.test(k) || /veneno|poison/i.test(k) ? { efecto: 'dano', dano: 20, anim: 'seco' } :
     null
   );
 }

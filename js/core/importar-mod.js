@@ -21,10 +21,11 @@ async function leerZip(f) {
 }
 
 function normalizarKind(k) {
-  if (!k || k === 'normal' || k === 'default') return '';
+  if (!k || k === 'normal' || k === 'default' || k === 'alt') return '';
+  if (typeof esKindCanto === 'function' ? esKindCanto(k) : /^(gfsing|gf-sing|canta-|tercera:)/i.test(String(k))) return String(k);
   const s = String(k).toLowerCase();
-  if (/kill|death|mine|insta/.test(s)) return 'instakill';
-  if (/hurt|damage|dano|harm|veneno|poison|toxin/.test(s)) return 'hurt';
+  if (/^(instakill|kill|death|mine)$/i.test(s) || /(^|[^a-z])(insta[-_]?kill|death[-_]?note|mine)([^a-z]|$)/i.test(s)) return 'instakill';
+  if (/^(hurt|damage|dano|harm)$/i.test(s) || /veneno|poison|toxin/i.test(s)) return 'hurt';
   return k;
 }
 

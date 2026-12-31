@@ -279,7 +279,8 @@ async function songFiles(add) {
     singers = scene.list.filter(e => e.kind === 'extra' && e.png && DIFS.some(k => notes[k].some(o => o.k === 'canta-' + e.id)));
   if (singers.length) {
     const sn = slug(songName()) || 'cancion';
-    add(`scripts/${sn}-extras.hxc`, enc(`import funkin.modding.module.Module;
+    add(`scripts/${sn}-extras.hxc`, enc(`import StringTools;
+import funkin.modding.module.Module;
 import funkin.play.PlayState;
 
 class ${'Extras' + sn.replace(/[^a-z0-9]/g, '')} extends Module {
@@ -287,8 +288,19 @@ class ${'Extras' + sn.replace(/[^a-z0-9]/g, '')} extends Module {
   override function onNoteHit(event) {
     super.onNoteHit(event);
     var kind = event.note.noteData.kind;
-    if (kind == null || !StringTools.startsWith(kind, "canta-")) return;
-    var quien = PlayState.instance.currentStage.getNamedProp(kind.substr(6));
+    if (kind == null) return;
+    var id = null;
+    if (StringTools.startsWith(kind, "canta-")) id = kind.substr(6);
+    else if (kind == "gfsing" || kind == "gf-sing") id = null; /* lo maneja el engine o GF */
+    else return;
+    if (id == null) {
+      try {
+        var gf = PlayState.instance.currentStage.getGirlfriend();
+        if (gf != null) gf.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][event.note.noteData.data % 4], true);
+      } catch (e:Dynamic) {}
+      return;
+    }
+    var quien = PlayState.instance.currentStage.getNamedProp(id);
     if (quien != null) quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][event.note.noteData.data % 4], true);
   }
 }

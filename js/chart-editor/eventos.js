@@ -70,7 +70,7 @@ function eventEdit(q, isNew) {
     btn(box, 'Volver', eventList)
   });
   if (typeof q.v === 'number') q.v = { char: q.v };
-  const propia = ['FocusCamera', 'ZoomCamera'].includes(q.e) && q.v && Object.keys(q.v).length > 0 && !['linear', 'INSTANT'].includes(q.v.ease);
+  const propia = ['FocusCamera', 'ZoomCamera'].includes(q.e) && q.v && Object.keys(q.v).length > 0 && !['linear', 'INSTANT', 'cubeInOut', 'quadInOut', 'sineInOut', 'cubeOut', 'expoOut'].includes(q.v.ease);
   full(def[0], box => {
     const at = q.e === 'ChVida' ? { value: sec_(q.t) } : inp_(box, 'Segundo', 'number', sec_(q.t)), get = [];
     for (const [k, label, type, d, opts] of def[1]) {
@@ -108,7 +108,7 @@ function eventEdit(q, isNew) {
         else v[k] = c.value;
       }
       if ('char' in v) v.char = +v.char;
-      if (v.ease === '_def') {
+      if (v.ease === '_def' || v.ease === '_chart') {
         for (const k of ['ease', 'duration']) if (q.v[k] === undefined) delete v[k]; else if (k === 'ease') v.ease = q.v.ease;
         if (q.v.easeDir) v.easeDir = q.v.easeDir
       }
@@ -127,6 +127,15 @@ function eventEdit(q, isNew) {
       save();
       eventList()
     }, 'main');
+    if (q.e === 'ChSound') {
+      el(box, 'div', 'El sonido suena en el segundo del evento. Importa un .ogg / .mp3:');
+      fileIn(box, '🔊 Archivo de sonido', async f => {
+        const key = 'ev-snd-' + (q.t || Date.now());
+        await dbPut(key, f);
+        q._sndKey = key;
+        say('Sonido guardado para este evento.');
+      });
+    }
     if (q.e === 'IntroAnim') {
       el(box, 'div', 'Se reproduce ANTES del 3-2-1. El juego espera los segundos que indiques y luego empieza el conteo.');
       fileIn(box, 'Sonido o canción de intro (.ogg / .mp3, opcional)', async f => {
@@ -399,6 +408,7 @@ function eventScript(sn) {
         return `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null && p.animation != null) { if (p.animation.paused) { p.animation.resume(); } else p.animation.pause(); }`;
       },
       ChVhs: v => `vhs(${col(v.color || '#88ff88')}, ${+(v.inten) || .45}, ${+(v.dur) || 2});`,
+      ChSound: v => `try { funkin.audio.FunkinSound.playOnce(funkin.Paths.sound(${JSON.stringify(v.file || 'sfx')})); } catch(e:Dynamic) {}`,
       ChFollow: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) { ${v.eje === 'xy' ? 'p.cameras = [game.camHUD]; p.scrollFactor.set(0, 0); if (p.width >= 1200) { p.setGraphicSize(FlxG.width, FlxG.height); p.updateHitbox(); p.setPosition(0, 0); } else { p.x += (FlxG.width - 1280) / 2; p.y += (FlxG.height - 720) / 2 - 230; }' : `p.cameras = [game.camGame]; p.scrollFactor.set(${v.eje === 'x' ? 0 : 1}, ${v.eje === 'y' ? 0 : 1});`} }`,
       ChMove: v => `mover(game, ${JSON.stringify(v.name)}, ${v.x}, ${v.y}, ${v.dur || .01});`,
       ChArrow: v => `flechas(game, ${v.who}, ${v.x}, ${v.y}, ${v.dur || .01});`,

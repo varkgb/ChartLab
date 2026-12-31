@@ -122,15 +122,19 @@ async function toPortrait() {
 }
 
 async function posDone() {
-  closeModal();
-  if (!posFromH) return;
+  if (!posFromH) { closeModal(); return; }
   posFromH = false;
-  /* Mini carga en lugar de pantalla negra larga sin feedback */
-  const load = document.createElement('div');
-  load.id = 'pos-load';
-  load.style.cssText = 'position:fixed;inset:0;z-index:80;background:#120c20ee;display:grid;place-content:center;text-align:center;font:18px system-ui;color:#fff;padding:24px';
-  load.innerHTML = '<div style="font-size:28px;margin-bottom:8px">⏳</div><b>Volviendo al escenario…</b><small style="opacity:.8;margin-top:8px">Un momento</small>';
-  document.body.append(load);
+  /* Loader INMEDIATO al tocar Listo (antes del negro / carga de assets) */
+  let load = document.getElementById('pos-load');
+  if (!load) {
+    load = document.createElement('div');
+    load.id = 'pos-load';
+    load.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#120c20;display:grid;place-content:center;text-align:center;font:18px system-ui;color:#fff;padding:24px';
+    load.innerHTML = '<div style="font-size:28px;margin-bottom:8px">⏳</div><b>Cargando escenario…</b><small style="opacity:.8;margin-top:8px">Un momento</small>';
+    document.body.append(load);
+  }
+  closeModal();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     await openStage();
     pauseMenu();

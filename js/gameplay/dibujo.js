@@ -439,11 +439,13 @@ function animNow(e, m) {
   return r
 }
 
-/* Sin skin: instakill ✖, daño ⊘, curar ✨, obligatoria ❗, custom ✦ */
+/* Sin skin: instakill ✖, daño ⊘, curar ✨, obligatoria ❗, canto GF/extra ♪, custom ✦ */
 function simboloNota(k) {
   if (!k || k === 'normal' || k === 'alt') return null;
-  if (k === 'instakill' || /kill|death|mine/i.test(k)) return { t: '✖', c: '#f22' };
-  if (k === 'hurt' || /hurt|damage|veneno|poison/i.test(k)) return { t: '⊘', c: '#e33' };
+  if (typeof esKindCanto === 'function' ? esKindCanto(k) : /^(gfsing|gf-sing|canta-|tercera:)/i.test(String(k)))
+    return { t: '♪', c: '#f8a' }; /* canta GF/extra — NO daño */
+  if (k === 'instakill' || /^(kill|death|mine)$/i.test(k) || /insta[-_]?kill|death[-_]?note/i.test(k)) return { t: '✖', c: '#f22' };
+  if (k === 'hurt' || /^(hurt|damage)$/i.test(k) || /veneno|poison/i.test(k)) return { t: '⊘', c: '#e33' };
   if (k === 'heal') return { t: '✨', c: '#6f6' };
   if (k === 'musthit') return { t: '❗', c: '#fc0' };
   const cfg = mod.specialCfg?.[k];
@@ -674,10 +676,15 @@ setInterval(async () => {
   antesMuerte = st;
   sonando.forEach(a => { try { a.pause(); a.currentTime = 0; } catch (e) {} });
   sonando = [];
-  /* retry: una sola vez al pasar a confirm; no se vuelve a disparar durante el fade */
+  /* retry: una sola vez al pasar a confirm; no loop ni doble */
   if (st === 2 && prev !== 2) {
+    sonando.forEach(a => { try { a.pause(); a.currentTime = 0; } catch (e) {} });
+    sonando = [];
     const r = await tocar('retry', false);
-    if (r) sonando.push(r);
+    if (r) {
+      try { r.loop = false; } catch (e) {}
+      sonando.push(r);
+    }
   }
   if (st === 1) {
     const

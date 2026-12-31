@@ -114,6 +114,8 @@ async function cancionesMenu(volver) {
       });
       for (const k of TRACK_KEYS) await dbPut(`aud-${id}-${k}`, null).catch(() => { });
       for (const k of ['ini', 'fin']) await dbPut(`cine-${id}-${k}`, null).catch(() => { });
+      /* Sonidos de muerte por defecto (no heredar retry del mod anterior) */
+      for (const k of ['loss', 'over', 'retry']) await dbPut('snd-' + k, null).catch(() => { });
       mod.songs.push({ id, name });
       save();
       close();

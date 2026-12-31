@@ -1,6 +1,15 @@
 /* ---------- eventos ---------- */
 const
-  EASE = [['linear', 'Movimiento suave'], ['INSTANT', 'Rústico (de golpe)']],
+  EASE = [
+    ['linear', 'Suave (linear)'],
+    ['cubeInOut', 'Fluido (cubeInOut)'],
+    ['quadInOut', 'Fluido suave (quadInOut)'],
+    ['sineInOut', 'Onda suave (sineInOut)'],
+    ['cubeOut', 'Desacelera al llegar'],
+    ['expoOut', 'Muy fluido al final'],
+    ['INSTANT', 'De golpe'],
+    ['_chart', 'Dejar el del chart importado']
+  ],
   CH = [['0', 'Jugador'], ['1', 'Enemigo'], ['2', 'GF']],
   TG = [['bf', 'Jugador'], ['dad', 'Enemigo'], ['gf', 'GF']];
 /* campo: [clave, texto, tipo, valor inicial, opciones] ; sec = segundos que se guardan como steps */
@@ -36,6 +45,9 @@ const
       [['scroll', 'Nueva velocidad (ej. 3)', 'num', 3], ['duration', 'Segundos que tarda', 'sec', .5]]],
     ChShake: ['📳 Temblor (shake)', [['power', 'Fuerza de 1 a 10', 'num', 3], ['dur', 'Segundos que dura', 'num', .5]]],
     ChFlash: ['⚡ Destello', [['color', 'Color', 'color', '#ffffff'], ['dur', 'Segundos', 'num', .4]]],
+    ChSound: [
+      '🔊 Reproducir un sonido',
+      [['file', 'Archivo (se elige al guardar)', 'txt', 'sfx']]],
     ChText: [
       '💬 Texto en pantalla',
       [
@@ -129,7 +141,7 @@ const sec_ = t => (t / 1000).toFixed(2), evName = q => EV[q.e]?.[0] || q.e;
 let evT = 0;
 const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
-  'Pantalla': ['FadeOut', 'FadeIn', 'ChVhs', 'ChFlash', 'ChFade', 'ChText', 'ChIntro'],
+  'Pantalla': ['FadeOut', 'FadeIn', 'ChVhs', 'ChFlash', 'ChFade', 'ChText', 'ChIntro', 'ChSound'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
   'Personajes y objetos': ['IntroAnim', 'PlayAnimation', 'ChMove', 'ChProp', 'PropAnim', 'ChChangeChar', 'cambiar_turno']
 };
@@ -139,6 +151,7 @@ const EVINFO = {
   ChFlash: 'Un destello de color.', ChFade: 'Va a negro o vuelve (legacy).',
   FadeOut: 'Oscurece la pantalla al color elegido (puedes usarlo en cualquier momento).',
   FadeIn: 'Aclara desde el color elegido hasta ver el escenario.',
+  ChSound: 'Reproduce un sonido importado en ese segundo de la canción.',
   ChText: 'Escribe un mensaje.', ChIntro: 'Título grande animado.',
   ScrollSpeed: 'Flechas más rápidas o lentas.', ChArrow: 'Cambia de lugar las flechas.',
   IntroAnim: 'Antes del 3-2-1: un personaje hace su animación (como Tricky saliendo). Espera los segundos que indiques y opcionalmente reproduce un sonido.',

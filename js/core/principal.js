@@ -288,12 +288,19 @@ $('aud').onclick = () => modal('Audio de la canción', (box, close) => {
   }
   btn(box, '✔ Listo', close, 'main')
 });
-/* Normaliza kind de nota: veneno/poison → hurt; kill/mine → instakill; el resto se conserva */
-function normalizarKindNota(k) {
-  if (!k || k === 'normal' || k === 'default') return '';
+/* Normaliza kind de nota: gfsing/canta = canto, no daño */
+function esKindCanto(k) {
+  if (!k) return false;
   const s = String(k).toLowerCase();
-  if (/kill|death|mine|insta/.test(s)) return 'instakill';
-  if (/hurt|damage|dano|harm|veneno|poison|toxin/.test(s)) return 'hurt';
+  return s === 'gfsing' || s === 'gf-sing' || s === 'gf_sing' || s === 'girlfriend' ||
+    s.startsWith('canta-') || s.startsWith('tercera:') || /^(gf|extra)[-_]?sing/.test(s);
+}
+function normalizarKindNota(k) {
+  if (!k || k === 'normal' || k === 'default' || k === 'alt') return '';
+  if (esKindCanto(k)) return String(k);
+  const s = String(k).toLowerCase();
+  if (/^(instakill|kill|death|mine)$/i.test(s) || /(^|[^a-z])(insta[-_]?kill|death[-_]?note)([^a-z]|$)/i.test(s)) return 'instakill';
+  if (/^(hurt|damage|dano|harm)$/i.test(s) || /veneno|poison|toxin/i.test(s)) return 'hurt';
   return k;
 }
 
@@ -702,7 +709,16 @@ const
 
 
 /* ---------- chartear tocando ---------- */
-const extraOf = o => o.k?.startsWith('canta-') ? scene.list.find(e => 'canta-' + e.id === o.k) : null;
+const extraOf = o => {
+  if (!o?.k) return null;
+  if (o.k.startsWith('canta-')) return scene.list.find(e => 'canta-' + e.id === o.k) || null;
+  if (/^gfsing$|^gf-sing$|^gf_sing$/i.test(o.k)) return scene.list.find(e => e.kind === 'gf') || null;
+  if (o.k.startsWith('tercera:')) {
+    const id = o.k.slice(8);
+    return scene.list.find(e => e.id === id || e.uid === id) || null;
+  }
+  return null;
+};
 
 
 $('rec').onclick = recMenu;
@@ -849,7 +865,17 @@ function velNow() {
 }
 const PX_MS = .45; /* constante de V-Slice */
 const aJuego = v => +(v / PX_MS).toFixed(3), deJuego = v => +(v * PX_MS).toFixed(3);
-const evDeJuego = q => q.v?.modlabDif ? (({ modlabDif, ...v }) => evDeJuego({ ...q, v, d: modlabDif.split(',') }))(q.v) : q.e === 'ScrollSpeed' && q.v?.absolute ? { ...q, v: { ...q.v, scroll: deJuego(q.v.scroll) } } : q;
+const evDeJuego = q => {
+  if (!q) return q;
+  if (q.v?.modlabDif) return (({ modlabDif, ...v }) => evDeJuego({ ...q, v, d: modlabDif.split(',') }))(q.v);
+  if (q.e === 'ScrollSpeed' && q.v?.absolute) return { ...q, v: { ...q.v, scroll: deJuego(q.v.scroll) } };
+  /* Subtítulos de otros charts → ChText legible en ModLab */
+  if (q.e === 'Add Subtitle' || q.e === 'AddSubtitle') {
+    const text = q.v?.value1 || q.v?.text || '';
+    return { t: q.t, e: 'ChText', v: { text, color: '#ffffff', size: 28, y: 560, dur: 2.5, out: 0.3 } };
+  }
+  return q;
+};
 const FIJOS = ['FocusCamera', 'ZoomCamera', 'ScrollSpeed', 'SetCameraBop', 'ChMove', 'ChArrow', 'ChFollow', 'ChChangeChar', 'ChAngle', 'ChProp'];
 /* lo puesto al inicio (<= 50 ms) ya está aplicado desde el frame 0 */
 /* mientras suena la canción, la lista se calcula una sola vez por cuadro */

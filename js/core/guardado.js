@@ -442,6 +442,7 @@ async function saveZip() {
 }
       await mecExport(add, id);
       await cineExport(add, id);
+      if (typeof introAnimExport === 'function') await introAnimExport(add, id);
       drenExport(add, id);
       if (events.some(q => q.d)) add(`scripts/${id}-dificultad.hxc`, enc(difScript(id)));
       const code = eventScript(id);

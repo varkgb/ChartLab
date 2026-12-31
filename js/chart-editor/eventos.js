@@ -116,13 +116,25 @@ function eventEdit(q, isNew) {
         v.absolute = true;
         v.ease = 'linear'      
 }
-      const o = { t: Math.max(0, +at.value * 1000 || 0), e: q.e, v };
+      /* IntroAnim siempre al inicio (antes del conteo); el tiempo del slider no aplica */
+      const o = { t: q.e === 'IntroAnim' ? 0 : Math.max(0, +at.value * 1000 || 0), e: q.e, v };
       if (isNew) events.push(donde.value === '1' ? o : { ...o, d: [difAct()] }); else evPoner(q, o, donde.value === '1');
       events.sort((a, b) => a.t - b.t);
       evT = o.t;
       save();
       eventList()
     }, 'main');
+    if (q.e === 'IntroAnim') {
+      el(box, 'div', 'Se reproduce ANTES del 3-2-1. El juego espera los segundos que indiques y luego empieza el conteo.');
+      fileIn(box, 'Sonido o canción de intro (.ogg / .mp3, opcional)', async f => {
+        await dbPut('intro-snd-' + mod.cur, f);
+        say('Sonido de intro guardado. Marca «Sí» en el campo de sonido al guardar.');
+      });
+      btn(box, 'Quitar sonido de intro', async () => {
+        await dbPut('intro-snd-' + mod.cur, null);
+        say('Sonido de intro quitado');
+      });
+    }
     if (!isNew) btn(box, '🗑 Borrar este evento', () => {
       evPoner(q, null, donde.value === '1');
       save();
@@ -276,8 +288,65 @@ function overlays(c) {
   }
 }
 
+/* Animación antes del 3-2-1 (Tricky saliendo, etc.): cancela el conteo, reproduce anim+sonido, espera y arranca */
+async function introAnimExport(add, sn) {
+  const q = events.find(e => e.e === 'IntroAnim');
+  if (!q) return;
+  const v = q.v || {};
+  const target = v.target || 'dad';
+  const anim = (v.anim || 'idle').replace(/"/g, '');
+  const dur = Math.max(0.1, +v.dur || 3);
+  let haySnd = false;
+  if (v.snd === '1' || v.snd === 1) {
+    const f = await dbGet('intro-snd-' + mod.cur);
+    if (f) {
+      haySnd = true;
+      const buf = f.blob ? await f.blob.arrayBuffer() : await f.arrayBuffer?.() || f;
+      const ext = /\.mp3$/i.test(f.name || '') ? 'mp3' : 'ogg';
+      add(`sounds/${sn}-intro.${ext}`, new Uint8Array(buf instanceof ArrayBuffer ? buf : await new Response(buf).arrayBuffer()));
+    }
+  }
+  const cls = 'Intro' + sn.replace(/[^a-z0-9]/g, '');
+  add(`scripts/${sn}-intro.hxc`, enc(`import flixel.FlxG;
+import flixel.util.FlxTimer;
+import funkin.Paths;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.play.character.BaseCharacter;
+
+class ${cls} extends Module {
+  var visto = null;
+  function new() { super("${sn}-intro"); }
+  function esta() {
+    var g = PlayState.instance;
+    return g != null && g.currentSong != null && g.currentSong.id == "${sn}";
+  }
+  override function onCountdownStart(event) {
+    super.onCountdownStart(event);
+    if (!esta() || visto == PlayState.instance) return;
+    visto = PlayState.instance;
+    event.cancel();
+    var game = PlayState.instance;
+    var quien:BaseCharacter = null;
+    try {
+      if ("${target}" == "bf" || "${target}" == "boyfriend") quien = game.currentStage.getBoyfriend();
+      else if ("${target}" == "gf" || "${target}" == "girlfriend") quien = game.currentStage.getGirlfriend();
+      else if ("${target}" == "dad" || "${target}" == "opponent") quien = game.currentStage.getDad();
+      else quien = cast game.currentStage.getNamedProp("${target}");
+    } catch (e:Dynamic) {}
+    if (quien == null) quien = game.currentStage.getDad();
+    if (quien != null) quien.playAnimation("${anim}", true);
+    ${haySnd ? `try { FlxG.sound.play(Paths.sound("${sn}-intro")); } catch (e:Dynamic) { try { FlxG.sound.playMusic(Paths.music("${sn}-intro"), 1, false); } catch (e2:Dynamic) {} }` : ''}
+    new FlxTimer().start(${dur}, function(_) {
+      if (PlayState.instance != null) PlayState.instance.startCountdown();
+    });
+  }
+}
+`));
+}
+
 function eventScript(sn) {
-  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut') && q.e !== 'ChVida');
+  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut') && q.e !== 'ChVida' && q.e !== 'IntroAnim');
   if (!list.length) return null;
   const col = h => {
     const s = String(h || '#000000').replace('#', '');

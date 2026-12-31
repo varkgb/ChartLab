@@ -24,6 +24,13 @@ const
       '🥁 Zoom al ritmo',
       [['rate', 'Cada cuántos beats', 'num', 1], ['intensity', 'Fuerza (0 = quitar)', 'num', 2]]],
     PlayAnimation: ['🕺 Hacer una animación', [['target', '¿Quién?', 'charfrom', 'bf'], ['anim', 'Animación', 'anim', '']]],
+    IntroAnim: [
+      '🎬 Animación al principio (antes del 3-2-1)',
+      [
+        ['target', '¿Quién actúa?', 'charfrom', 'dad'],
+        ['anim', 'Nombre de la animación', 'anim', ''],
+        ['dur', 'Segundos de espera antes del conteo', 'num', 3],
+        ['snd', '¿Hay sonido/música de intro?', 'sel', '0', [['0', 'No'], ['1', 'Sí (cárgalo abajo)']]]]],
     ScrollSpeed: [
       '⏩ Cambiar velocidad de las flechas',
       [['scroll', 'Nueva velocidad (ej. 3)', 'num', 3], ['duration', 'Segundos que tarda', 'sec', .5]]],
@@ -110,7 +117,7 @@ const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
   'Pantalla': ['FadeOut', 'FadeIn', 'ChFlash', 'ChFade', 'ChText', 'ChIntro'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
-  'Personajes y objetos': ['PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar', 'cambiar_turno']
+  'Personajes y objetos': ['IntroAnim', 'PlayAnimation', 'ChMove', 'ChProp', 'ChChangeChar', 'cambiar_turno']
 };
 const EVINFO = {
   FocusCamera: 'La cámara mira a un personaje o punto.', ZoomCamera: 'Acerca o aleja la cámara.',
@@ -120,6 +127,7 @@ const EVINFO = {
   FadeIn: 'Aclara desde el color elegido hasta ver el escenario.',
   ChText: 'Escribe un mensaje.', ChIntro: 'Título grande animado.',
   ScrollSpeed: 'Flechas más rápidas o lentas.', ChArrow: 'Cambia de lugar las flechas.',
+  IntroAnim: 'Antes del 3-2-1: un personaje hace su animación (como Tricky saliendo). Espera los segundos que indiques y opcionalmente reproduce un sonido.',
   PlayAnimation: 'Un personaje hace un gesto.', ChMove: 'Desliza un objeto.', ChProp: 'Aparece o desaparece un objeto.',
   ChChangeChar: 'Otro personaje canta esas flechas desde su sitio. Jugador y enemigo entre sí: intercambian cuerpos.',
   ChFollow: 'El objeto acompaña a la cámara hasta que lo canceles.'

@@ -90,11 +90,14 @@ function posEditor(uid, name) {
     btn(g4, '⬇', move(0, 1));
     btn(g4, '➡', move(1, 0));
     if (e.kind === 'bf') btn(box, '💀 Editar animación de muerte', () => deathMenu(kind));
-    const
-      sb = btn(box, `Cada toque mueve ${pStep} px`, () => {
-        pStep = pStep === 5 ? 1 : pStep === 1 ? 20 : 5;
-        sb.textContent = `Cada toque mueve ${pStep} px`      
-});
+    /* El traductor de idiomas guarda dataset.es y reescribe el texto: hay que actualizar ambos */
+    const sb = btn(box, `Cada toque mueve ${pStep} px`, () => {
+      pStep = pStep === 5 ? 1 : pStep === 1 ? 20 : 5;
+      const t = `Cada toque mueve ${pStep} px`;
+      sb.textContent = t;
+      sb.dataset.es = t;
+    });
+    sb.dataset.es = `Cada toque mueve ${pStep} px`;
     el(box, 'b', '4. Elegir animación');
     const g5 = el(box, 'div', null, 'grid');
     for (const q of list) btn(g5, ANAME[q.name] || q.name, () => posEditor(kind, q.name), q === a ? 'on' : '');

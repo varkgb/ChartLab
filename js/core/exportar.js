@@ -266,9 +266,14 @@ function importChar(target, done) {
 }
 
 function importImages(kind) {
-  modal(kind === 'bg' ? 'Importar escena (fondo)' : 'Colocar objeto', (box, close) => {
+  modal(kind === 'bg' ? 'Importar escena (fondo)' : 'Colocar objeto / decoración', (box, close) => {
+    el(box, 'div', kind === 'bg'
+      ? 'Puedes usar solo imagen (PNG, JPG o ASTC), o imagen + XML si el fondo está en atlas.'
+      : 'Opciones: 1) Solo imagen (PNG/JPG/ASTC). 2) XML + PNG. 3) XML + ASTC. El XML es opcional si no es animado.');
     const
-      files = picker(box, kind === 'bg' ? 'Imagen de fondo (.png, .jpg o .astc)' : 'Imagen (.png o .astc) y su .xml si es animado');
+      files = picker(box, kind === 'bg'
+        ? 'Fondo: .png / .jpg / .astc (+ .xml opcional)'
+        : 'Objeto: .png / .jpg / .astc (+ .xml opcional si anima)');
     const nm = field(box, 'Nombre', ''), msg = el(box, 'div', '');
     const stageName = kind === 'bg' ? field(box, 'ID del escenario', scene.stageId) : null;
     const img = () => [...files.files].find(f => /\.(png|jpe?g|webp|astc)$/i.test(f.name));
@@ -279,11 +284,12 @@ function importImages(kind) {
     btn(box, 'Añadir', async () => {
       let p = img();
       const x = ext(files.files, 'xml');
-      if (!p) return msg.textContent = 'Falta la imagen (.png o .astc)' + (x ? ' de ' + x.name : '') + '.';
+      if (!p) return msg.textContent = 'Falta la imagen (.png, .jpg o .astc)' + (x ? ' de ' + x.name : '') + '.';
+      msg.textContent = /astc$/i.test(p.name) ? 'Convirtiendo ASTC…' : 'Cargando…';
       if (/astc$/i.test(p.name)) try {
         p = await astcToPng(p)      
 } catch (e) {
-        return msg.textContent = e.message      
+        return msg.textContent = e.message || 'No se pudo leer el ASTC.'      
 }
       const uid = kind + Date.now(), name = nm.value.trim() || base(p);
       const
@@ -461,29 +467,39 @@ function importIcons() {
   })
 }
 
-let lienzoAstc;
 async function astcToPng(file) {
   const
     b = new Uint8Array(await file.arrayBuffer()),
-    c = lienzoAstc ||= document.createElement('canvas'),
     n = i => b[i] | b[i + 1] << 8 | b[i + 2] << 16;
   if (b[0] !== 0x13 || b[1] !== 0xAB || b[2] !== 0xA1 || b[3] !== 0x5C) throw Error('Ese archivo no es un ASTC válido.');
-  c.width = n(7);
-  c.height = n(10);
-  const gl = c.getContext('webgl', { preserveDrawingBuffer: true });
-  const
-    f = ['4x4', '5x4', '5x5', '6x5', '6x6', '8x5', '8x6', '8x8', '10x5', '10x6', '10x8', '10x10', '12x10', '12x12'].indexOf(b[4] + 'x' + b[5]);
-  if (!gl?.getExtension('WEBGL_compressed_texture_astc') || f < 0) throw Error('Este teléfono no puede abrir ese ASTC.');
-  if (Math.max(c.width, c.height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw Error('Ese ASTC es demasiado grande para este teléfono.');
+  const w = n(7), h = n(10);
+  const f = ['4x4', '5x4', '5x5', '6x5', '6x6', '8x5', '8x6', '8x8', '10x5', '10x6', '10x8', '10x10', '12x10', '12x12'].indexOf(b[4] + 'x' + b[5]);
+  if (f < 0) throw Error('Bloque ASTC no soportado (' + b[4] + 'x' + b[5] + ').');
+  /* Canvas nuevo cada vez: reutilizar uno con contexto perdido/2d fallaba en varios teléfonos */
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  let gl = null, ext = null;
+  for (const tipo of ['webgl2', 'webgl', 'experimental-webgl']) {
+    try {
+      gl = c.getContext(tipo, { preserveDrawingBuffer: true, antialias: false });
+      if (!gl) continue;
+      ext = gl.getExtension('WEBGL_compressed_texture_astc');
+      if (ext) break;
+      gl = null;
+    } catch (e) { gl = null; }
+  }
+  if (!gl || !ext) throw Error('Este teléfono no admite ASTC en el navegador. Usa PNG, o abre ModLab en Chrome/Firefox actualizado.');
+  if (Math.max(w, h) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw Error('Ese ASTC es demasiado grande para este teléfono.');
   const pr = gl.createProgram();
   for (const [t, src] of [
     [gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0,1);}'],
     [gl.FRAGMENT_SHADER, 'precision highp float;uniform sampler2D s;varying vec2 u;void main(){vec4 c=texture2D(s,u);gl_FragColor=vec4(min(c.rgb,vec3(c.a)),c.a);}']]) {
-    const h = gl.createShader(t);
-    gl.shaderSource(h, src);
-    gl.compileShader(h);
-    gl.attachShader(pr, h)  
-}
+    const sh = gl.createShader(t);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(pr, sh);
+  }
   gl.linkProgram(pr);
   gl.useProgram(pr);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -492,12 +508,15 @@ async function astcToPng(file) {
     [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
     [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.compressedTexImage2D(gl.TEXTURE_2D, 0, 0x93B0 + f, c.width, c.height, 0, b.subarray(16));
+  /* COMPRESSED_RGBA_ASTC_4x4_KHR = 0x93B0 … */
+  gl.compressedTexImage2D(gl.TEXTURE_2D, 0, 0x93B0 + f, w, h, 0, b.subarray(16));
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, w, h);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  return new File([blob], file.name.replace(/astc$/i, 'png'), { type: 'image/png' })
+  const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('No pude convertir el ASTC a PNG.')), 'image/png'));
+  try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { }
+  return new File([blob], file.name.replace(/\.astc$/i, '.png'), { type: 'image/png' });
 }

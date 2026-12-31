@@ -125,7 +125,17 @@ async function posDone() {
   closeModal();
   if (!posFromH) return;
   posFromH = false;
-  await openStage();
-  pauseMenu()
+  /* Mini carga en lugar de pantalla negra larga sin feedback */
+  const load = document.createElement('div');
+  load.id = 'pos-load';
+  load.style.cssText = 'position:fixed;inset:0;z-index:80;background:#120c20ee;display:grid;place-content:center;text-align:center;font:18px system-ui;color:#fff;padding:24px';
+  load.innerHTML = '<div style="font-size:28px;margin-bottom:8px">⏳</div><b>Volviendo al escenario…</b><small style="opacity:.8;margin-top:8px">Un momento</small>';
+  document.body.append(load);
+  try {
+    await openStage();
+    pauseMenu();
+  } finally {
+    load.remove();
+  }
 }
 

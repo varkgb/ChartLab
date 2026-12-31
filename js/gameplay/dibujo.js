@@ -73,6 +73,7 @@ function draw() {
   for (let k = first(L, cur - span - maxL); k < L.length; k++) {
     const o = L[k];
     if (o.t > cur + span) break;
+    if (o.hoja && !testing) continue;
     const
       col = o.d < 4 ? o.d + 4 : o.d - 4,
       ln = testing ? lane(o.d) : { x: (col + .5) * w, w },
@@ -345,9 +346,10 @@ function drawIcon(c, kind, x, y, losing, flip) {
     z = playing ? 1 + cf.power * Math.max(0, 1 - phase(cur - cf.delay, m) / Math.min(m, 300)) : 1;
   c.save();
   c.translate(x, y);
-  c.scale(flip ? -z : z, z);
+  const aj = ent(kind).iconAdj || {};
+  c.scale(flip !== !!aj.flip ? -z : z, z);
   if (img) {
-    const two = img.width >= img.height * 1.5, w = two ? img.width / 2 : img.width, k = 110 / Math.max(w, img.height);
+    const two = img.width >= img.height * 1.5, w = two ? img.width / 2 : img.width, k = 110 * (aj.s || 1) / Math.max(w, img.height);
     c.drawImage(img, two && losing ? w : 0, 0, w, img.height, -w * k / 2, -img.height * k / 2, w * k, img.height * k)
   }
   else {
@@ -465,12 +467,63 @@ function vista(box, blob, texto) {
   el(box, 'div', texto);
   if (blob) miniatura(box, blob);
 }
+/* vista previa en la barra de vida: tamaño y hacia dónde mira */
+async function vistaBarra(box, e, kind) {
+  const cn = el(box, 'canvas'), c = cn.getContext('2d'), aj = e.iconAdj || { s: 1, flip: false };
+  cn.width = 320;
+  cn.height = 130;
+  cn.style.cssText = 'width:100%;height:auto;min-height:0;aspect-ratio:32/13;flex:none';
+  el(box, 'div', 'Tamaño en la barra de vida');
+  const r = el(box, 'input');
+  Object.assign(r, { type: 'range', min: .5, max: 2, step: .05 });
+  r.value = aj.s;
+  const im = await createImageBitmap(e.icon), w = im.width >= im.height * 1.5 ? im.width / 2 : im.width;
+  const pintar = () => {
+    const k = 60 * aj.s / Math.max(w, im.height);
+    c.clearRect(0, 0, 320, 130);
+    c.fillStyle = '#f00';
+    c.fillRect(20, 60, 140, 10);
+    c.fillStyle = '#6f3';
+    c.fillRect(160, 60, 140, 10);
+    c.save();
+    c.translate(kind === 'bf' ? 186 : 134, 65);
+    c.scale((kind === 'bf') !== aj.flip ? -1 : 1, 1);
+    c.drawImage(im, 0, 0, w, im.height, -w * k / 2, -im.height * k / 2, w * k, im.height * k);
+    c.restore()
+  };
+  const guardar = () => {
+    e.iconAdj = aj;
+    pintar();
+    dirty = true
+  };
+  r.oninput = () => {
+    aj.s = +r.value;
+    guardar()
+  };
+  r.onchange = () => saveScene();
+  btn(box, '↔ Cambiar hacia dónde mira', () => {
+    aj.flip = !aj.flip;
+    guardar();
+    saveScene()
+  });
+  pintar()
+}
 /* vista de Freeplay con el tamaño y la posición guardados */
 async function vistaFree(box, e) {
   el(box, 'div', e.freeAnim ? 'Freeplay: animado' : e.free ? 'Freeplay' : 'Freeplay: automático');
   if (!e.freeAnim && !e.free && !e.icon) return;
   const cn = el(box, 'canvas'), c = cn.getContext('2d'), a = { s: 1, x: 0, y: 0, ...e.freeAdj };
-  const im = e.freeAnim ? await createImageBitmap(e.freeAnim.png) : await lienzoFree(e, a);
+  /* sin recodificar el PNG: se decodifica y se dibuja directo */
+  let im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : e.free || e.icon);
+  if (!e.freeAnim) {
+    const S = 32 * a.s, m = (Math.max(32, S) - S) / 2, w = !e.free && im.width >= im.height * 1.5 ? im.width / 2 : im.width, t = S / Math.max(w, im.height);
+    cn.width = 2 * (Math.max(32, S) + Math.max(0, a.x));
+    cn.height = 2 * (Math.max(32, S) + Math.max(0, a.y));
+    cn.style.cssText = `width:${cn.width}px;max-width:100%;height:auto;min-height:0;flex:none;align-self:flex-start;background:#8884`;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(im, 0, 0, w, im.height, 2 * (a.x + m) + (S - w * t), 2 * (a.y + m) + (S - im.height * t), 2 * w * t, 2 * im.height * t);
+    return im.close()
+  }
   const f = e.freeAnim && parseAtlas(e.freeAnim.xml)[0];
   const [x, y, w, h] = f ? [f.x, f.y, f.w, f.h] : [0, 0, im.width, im.height], z = f ? 2 * a.s : 2;
   cn.width = Math.max(1, Math.round(w * z));
@@ -492,6 +545,7 @@ function iconMenu() {
         await saveScene();
         iconMenu()
 });
+      if (e.icon) vistaBarra(box, e, k);
       vistaFree(box, e);
       fileIn(box, (e.free ? '✅ ' : '') + 'Icono de Freeplay (una sola imagen)', async f => {
         e.free = await asImage(f);

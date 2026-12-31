@@ -1,0 +1,84 @@
+/* ---------- tamaño del icono de Freeplay ---------- */
+async function lienzoFree(e, a) {
+  const
+    S = Math.round(32 * a.s),
+    L = Math.max(32, S),
+    im = await createImageBitmap(new Blob([await square(e.free || e.icon, S, !e.free)])),
+    c = document.createElement('canvas');
+  c.width = L + Math.max(0, a.x);
+  c.height = L + Math.max(0, a.y);
+  c.getContext('2d').drawImage(im, a.x + (L - S) / 2, a.y + (L - S) / 2);
+  return c
+}
+async function escalarFree(e) {
+  const
+    s = e.freeAdj?.s || 1,
+    A = e.freeAnim,
+    im = await createImageBitmap(A.png),
+    c = document.createElement('canvas');
+  c.width = Math.round(im.width * s);
+  c.height = Math.round(im.height * s);
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(im, 0, 0, c.width, c.height);
+  return {
+    png: await pngBytes(await cvBlob(c)),
+    xml: A.xml.replace(/\b(x|y|width|height|frameX|frameY|frameWidth|frameHeight)="(-?[\d.]+)"/g, (m, k, v) => `${k}="${Math.round(v * s)}"`)  
+}
+}
+function freeSize(k, volver) {
+  const e = ent(k);
+  full('Tamaño en Freeplay', box => {
+    if (!e.free && !e.icon && !e.freeAnim) {
+      el(box, 'div', 'Primero pon un icono.');
+      btn(box, 'Volver', volver, 'main');
+      return    
+}
+    const a = { s: 1, x: 0, y: 0, ...e.freeAdj }, cn = el(box, 'canvas'), c = cn.getContext('2d');
+    cn.width = 320;
+    cn.height = 130;
+    cn.style.cssText = 'width:100%;height:auto;aspect-ratio:32/13;flex:none';
+    let n = 0;
+    const
+      pintar = async () => {
+        const t = ++n;
+        let im, f;
+        if (e.freeAnim) {
+          im = await createImageBitmap(e.freeAnim.png);
+          f = parseAtlas(e.freeAnim.xml)[0]        
+} else im = await lienzoFree(e, a);
+        if (t !== n) return;
+        c.imageSmoothingEnabled = false;
+        c.fillStyle = '#1b1430';
+        c.fillRect(0, 0, 320, 130);
+        c.fillStyle = '#4a4560';
+        c.fillRect(40, 25, 270, 60);
+        c.fillStyle = '#fff';
+        c.font = '20px monospace';
+        c.fillText(songName(), 100, 62);
+        const [x, y, w, h] = f ? [f.x, f.y, f.w, f.h] : [0, 0, im.width, im.height], z = f ? 2 * a.s : 2;
+        c.drawImage(im, x, y, w, h, 10, 20, w * z, h * z)
+      };
+    for (const [p, t, min, max, step] of [['s', 'Tamaño', .25, 3, .05], ['x', 'Mover a los lados', -16, 32, 1], ['y', 'Mover arriba/abajo', -16, 32, 1]]) {
+      if (e.freeAnim && p !== 's') continue;
+      el(box, 'div', t);
+      const i = el(box, 'input');
+      i.type = 'range';
+      i.min = min;
+      i.max = max;
+      i.step = step;
+      i.value = a[p];
+      i.oninput = () => {
+        a[p] = +i.value;
+        pintar()      
+}
+    }
+    btn(box, '💾 Guardar', async () => {
+      e.freeAdj = a;
+      await saveScene();
+      volver()    
+}, 'main');
+    btn(box, 'Volver', volver);
+    pintar()
+  })
+}

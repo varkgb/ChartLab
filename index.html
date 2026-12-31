@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ModLab</title>
+<meta name="claude:search" content="Editor táctil de charts para Friday Night Funkin’ V-Slice. Se colocan flechas y notas largas y se prueba en vertical u horizontal. En horizontal se importan escena, personajes, sus movimientos, objetos, iconos y flechas propias, con barra de vida y animación de muerte. Exporta el chart o un mod completo.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#120c20">
+<link rel="stylesheet" href="css/estilos.css"><link rel="stylesheet" href="css/apariencia.css"><script src="js/ui/apariencia.js"></script></head><body>
+<div id="carga" style="position:fixed;inset:0;z-index:60;display:grid;place-content:center;text-align:center;font:22px system-ui"><style>#carga i{display:inline-block;margin:8px;font-style:normal;animation:golpe .8s infinite}</style><b style="font-size:42px;text-shadow:0 0 18px var(--ac,#7b2ff7)">ModLab</b><div><i style="color:#c24b99">◀</i><i style="color:#0ff;animation-delay:.1s">▼</i><i style="color:#12fa05;animation-delay:.2s">▲</i><i style="color:#f9393f;animation-delay:.3s">▶</i></div><small>Preparando el escenario…</small></div><div class="r"><button id="mod">📁 Mis mods</button><button id="week">🗓 Semana</button><button id="chars">🧍 Personajes</button><button id="style">🎨 Estilo</button><button id="zip" class="main">💾 Guardar ZIP</button></div>
+<div class="r">Canción<select id="song" style="flex:1"></select><button id="nueva">➕ Canción</button></div>
+<div class="r"><input type="text" id="name" value="Mi Cancion" aria-label="Nombre"><button id="aud">🎵 Audio</button><label class="b">📂 Abrir chart<input type="file" id="open" accept=".json" hidden></label></div>
+<details class="aj"><summary>⚙ BPM, velocidad y notas</summary><div class="r">BPM<input type="number" id="bpm" value="120" min="1"><button id="detbpm" type="button">🔎 Analizar BPM</button><button id="lat" type="button">⏱ Ajuste audio</button>BPM rival<input type="number" id="bpmf" placeholder="igual" min="1">Vel.<input type="number" id="spd" value="1.6" step="0.1" min="0.1"><select id="dif" aria-label="Dificultad"><option>easy</option><option selected>normal</option><option>hard</option><option>erect</option><option>nightmare</option></select>BPM Erect<input type="number" id="bpmE" placeholder="igual" min="1"></div>
+<div class="r"><select id="snap" aria-label="Rejilla"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option><option value="32">1/32</option></select><select id="hold" aria-label="Largo"><option value="0">Nota normal</option><option value="2">Larga x2</option><option value="4">Larga x4</option><option value="8">Larga x8</option><option value="16">Larga x16</option></select><select id="ntype" aria-label="Tipo de nota"><option value="">Tipo: normal</option><option value="instakill">Insta kill</option><option value="hurt">Daño</option><option value="heal">Curar</option><option value="musthit">Obligatoria</option></select><button id="undo">↩ Deshacer</button></div>
+<div class="r"><span>Largo de la última nota</span><button id="lm" aria-label="Acortar">➖</button><input type="number" id="ln" value="0" min="0" step="0.1" aria-label="Largo exacto"><button id="lp" aria-label="Alargar">➕</button></div>
+</details>
+<div class="r"><button id="rec">🎙 Chartear tocando</button><button id="evs">✨ Eventos</button><button id="auto">🤖 Auto chart</button><button id="del">🗑 Quitar chart</button></div>
+<canvas id="c"></canvas>
+<div id="msg">Toca para poner o borrar. Arrastra para moverte.</div>
+<div class="r" style="flex-wrap:wrap"><button id="play">▶ Play</button><button id="test">🎮 Probar</button><input type="range" id="seek" style="flex:1 0 100%;order:-1;width:100%;height:48px;margin:6px 0;touch-action:none" min="0" max="60000" value="0" aria-label="Posición"></div>
+<div id="stage"><canvas id="sc"></canvas><button id="pb" aria-label="Pausa">⏸</button><div id="bar"></div></div>
+<script src="js/core/memoria.js"></script>
+<script src="js/core/guardado.js"></script>
+<script src="js/core/lienzo-base.js"></script>
+<script src="js/gameplay/reproduccion.js"></script>
+<script src="js/core/descargas-archivos.js"></script>
+<script src="js/stage-editor/escena-edicion.js"></script>
+<script src="js/stage-editor/escena-ritmo.js"></script>
+<script src="js/art-studio/sprites-dibujo.js"></script>
+<script src="js/gameplay/animaciones.js"></script>
+<script src="js/stage-editor/posiciones.js"></script>
+<script src="js/stage-editor/camara.js"></script>
+<script src="js/chart-editor/chartear.js"></script>
+<script src="js/ui/ayudas-mod.js"></script>
+<script src="js/gameplay/dibujo.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/ui/interfaz.js"></script>
+<script src="js/chart-editor/bot.js"></script>
+<script src="js/core/exportar.js"></script>
+<script src="js/chart-editor/eventos-tipos.js"></script>
+<script src="js/chart-editor/eventos.js"></script>
+<script src="js/art-studio/freeicono.js"></script>
+<script src="js/ui/semana.js"></script>
+<script src="js/core/principal.js"></script><script src="js/chart-editor/metronomo.js"></script>
+<script src="js/chart-editor/revisar.js"></script>
+<script src="js/chart-editor/onda.js"></script>
+<script src="js/ui/atras.js"></script><script src="js/core/autoguardado.js"></script>
+<script src="js/ui/extras.js"></script>
+<script src="js/chart-editor/dificultades-menu.js"></script>
+<script src="js/chart-editor/dificultades-archivos.js"></script>
+<script src="js/gameplay/mecanicas.js"></script>
+<script src="js/stage-editor/escena-guias.js"></script>
+<script src="js/stage-editor/escena-zoom.js"></script>
+<script src="js/stage-editor/mecanicas-escena.js"></script>
+<script src="js/stage-editor/cinematicas.js"></script>
+<script src="js/core/importar-mod.js"></script>
+<script src="js/ui/biblioteca-mods.js"></script>
+<script src="js/gameplay/interruptores.js"></script>
+<script src="js/chart-editor/cancion-nueva.js"></script>
+<script src="js/gameplay/adaptador-scripts.js"></script>
+<script src="js/art-studio/freeplay-tamano.js"></script>
+<script src="js/gameplay/muerte.js"></script>
+<script src="js/ui/plantillas-tutorial.js"></script>
+<script src="js/ui/inicio.js"></script>
+<script src="js/core/instalar.js"></script>
+<script src="js/ui/distribucion.js"></script>
+<script src="js/ui/idiomas.js"></script>
+<script src="js/gameplay/ajustes-extra.js"></script>
+<script src="js/chart-editor/historial.js"></script>
+<script src="js/ui/organizar.js"></script>
+<script src="js/ui/pantalla.js"></script>
+</body></html>

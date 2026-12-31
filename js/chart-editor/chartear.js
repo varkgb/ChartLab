@@ -1,0 +1,203 @@
+function record(who) {
+  const
+    tempo = who.base ? bpmFoe() : bpm(),
+    step = 240000 / tempo / +$('snap').value,
+    beat = 60000 / tempo,
+    press = {},
+    fresh = new Set();
+  const mine = o => o.d >= who.base && o.d < who.base + 4 && (who.base === 0 || (o.k || '') === (who.kind || ''));
+  const L = list();
+  snapshot();
+  let open = true;
+  recOn = true;
+  const p = el(document.body, 'div');
+  p.id = 'recp';
+  const top = el(p, 'div', null, 'top'), info = el(top, 'span');
+  btn(top, '⏮ Inicio', () => {
+    releaseAll();
+    stop();
+    cur = -1500;
+    start()  
+});
+  const toggle = btn(top, '⏸', () => {
+    if (playing) {
+      releaseAll();
+      stop();
+      cur = Math.max(0, cur)    
+} else start()  
+});
+  btn(top, '✔ Listo', () => {
+    releaseAll();
+    open = false;
+    recOn = false;
+    stop();
+    p.remove();
+    cur = Math.max(0, cur);
+    fit();
+    save();
+    $('seek').value = cur;
+    say('Chart guardado.')
+  }, 'main');
+  const help = el(p, 'div'), cn = el(p, 'canvas'), x = cn.getContext('2d'), pads = el(p, 'div', null, 'pads');
+  const
+    geoR = () => {
+      const H_ = cn.clientHeight, line = H_ * .8, v = H_ / 2200;
+      return { H_, line, v, lw: cn.clientWidth / 4 }    
+};
+  /* solo ajusta si ya cayo casi sobre el ritmo: asi no se corre si el BPM no es exacto */
+  const
+    soft = raw => {
+      const g_ = Math.round(raw / step) * step;
+      return +(Math.abs(g_ - raw) <= 30 ? g_ : raw).toFixed(3)    
+};
+  function release(id) {
+    for (const key in press) {
+      const q = press[key];
+      if (q.id !== id) continue;
+      delete press[key];
+      q.pad.style.background = '';
+      const dur = cur - q.raw;
+      if (dur > Math.max(220, step * 1.6)) q.o.l = +dur.toFixed(3)
+    }
+    save()
+  }
+  function releaseAll() {
+    for (const q of Object.values(press)) release(q.id)  
+}
+  const btns = [], dedos = {};
+  function hit(i, id, junto) {
+    const b = btns[i], key = id + ':' + i;
+    if (press[key]) return;
+    const t = junto ?? soft(Math.max(0, playing ? clock() : cur)), d = who.base + i;
+    const at = L.findIndex(o => mine(o) && o.d === d && Math.abs(o.t - t) < step * .6);
+    if (at >= 0) {
+      if (fresh.has(L[at])) return;
+      L.splice(at, 1)    
+}
+    const o = { t, d };
+    if (who.kind) o.k = who.kind;
+    L.push(o);
+    L.sort((a, b) => a.t - b.t);
+    fresh.add(o);
+    press[key] = { id, o, raw: cur, pad: b };
+    b.style.background = COL[i];
+    save();
+    return t
+  }
+  ['◀', '▼', '▲', '▶'].forEach((sym, i) => {
+    const b = el(pads, 'button', sym);
+    btns.push(b);
+    b.style.color = b.style.borderColor = COL[i];
+    b.onpointerdown = ev => {
+      ev.preventDefault();
+      if (!playing) return;
+      b.setPointerCapture(ev.pointerId);
+      const t = hit(i, ev.pointerId);
+      dedos[ev.pointerId] = { i, t, en: performance.now() }
+    };
+    /* deslizar: la otra flecha queda a la vez (doble) si el dedo pasa rápido */
+    b.onpointermove = ev => {
+      const q = dedos[ev.pointerId];
+      if (!q || !playing) return;
+      const
+        r = pads.getBoundingClientRect(),
+        j = Math.max(0, Math.min(3, Math.floor((ev.clientX - r.left) / r.width * 4)));
+      if (j === q.i) return;
+      q.i = j;
+      const doble = performance.now() - q.en < 250;
+      if (!doble) release(ev.pointerId);
+      const t = hit(j, ev.pointerId, doble ? q.t : undefined);
+      if (!doble) {
+        q.t = t;
+        q.en = performance.now()      
+}
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = ev => {
+      delete dedos[ev.pointerId];
+      release(ev.pointerId)    
+};
+    b.oncontextmenu = ev => ev.preventDefault()
+  });
+  /* en pausa: arrastrar recorre la cancion y tocar una nota la borra */
+  let drag = null;
+  cn.onpointerdown = ev => {
+    if (playing) return;
+    cn.setPointerCapture(ev.pointerId);
+    drag = { x: ev.offsetX, y: ev.offsetY, ly: ev.offsetY, moved: false }
+  };
+  cn.onpointermove = ev => {
+    if (!drag) return;
+    if (Math.abs(ev.offsetY - drag.y) > 10) drag.moved = true;
+    if (drag.moved) {
+      cur = Math.max(0, Math.min(len, cur - (ev.offsetY - drag.ly) / geoR().v));
+      drag.ly = ev.offsetY    
+}
+  };
+  cn.onpointercancel = () => drag = null;
+  cn.onpointerup = () => {
+    if (!drag) return;
+    const q = drag;
+    drag = null;
+    if (q.moved) return;
+    const { line, v, lw } = geoR(), lane_ = Math.floor(q.x / lw);
+    let best = -1, dist = 34;
+    L.forEach((o, i) => {
+      if (!mine(o) || o.d % 4 !== lane_) return;
+      const y = line + (o.t - cur) * v, end = y + (o.l || 0) * v, d = q.y >= y && q.y <= end ? 0 : Math.abs(q.y - y);
+      if (d < dist) {
+        dist = d;
+        best = i      
+}
+    });
+    if (best >= 0) {
+      L.splice(best, 1);
+      save()    
+}
+  };
+  const
+    paint = () => {
+      if (!open) return;
+      requestAnimationFrame(paint);
+      const W_ = cn.clientWidth, { H_, line, v, lw } = geoR();
+      if (cn.width !== W_ || cn.height !== H_) {
+        cn.width = W_;
+        cn.height = H_      
+}
+      x.clearRect(0, 0, W_, H_);
+      const Y = t => line + (t - cur) * v;
+      for (let d = 0; d < 4; d++) {
+        x.fillStyle = COL[d] + (Object.values(press).some(q => q.o.d % 4 === d) ? '55' : '1c');
+        x.fillRect(d * lw + 1, 0, lw - 2, H_)
+      }
+      for (let k = Math.max(0, Math.floor((cur - line / v) / beat)); Y(k * beat) < H_; k++) {
+        x.fillStyle = k % 4 ? '#ffffff22' : '#ffffff77';
+        x.fillRect(0, Y(k * beat), W_, k % 4 ? 1 : 3)      
+}
+      x.fillStyle = playing && cur >= 0 && phase(cur, beat) < 120 ? '#fff' : '#ffd23f';
+      x.fillRect(0, line - 2, W_, playing && phase(cur, beat) < 120 ? 7 : 3);
+      for (let d = 0; d < 4; d++) {
+        x.globalAlpha = .35;
+        arrow(x, (d + .5) * lw, line, Math.min(52, lw * .65), d, false);
+        x.globalAlpha = 1      
+}
+      for (const o of L) {
+        if (!mine(o)) continue;
+        const d = o.d % 4, h = Object.values(press).find(q => q.o === o), l = h ? Math.max(0, cur - o.t) : o.l || 0;
+        if (Y(o.t + l) < -30 || Y(o.t) > H_ + 30) continue;
+        const cx = (d + .5) * lw;
+        if (l) {
+          x.fillStyle = COL[d] + '99';
+          x.fillRect(cx - 8, Y(o.t), 16, l * v)        
+}
+        arrow(x, cx, Y(o.t), Math.min(48, lw * .6), d, true)
+      }
+      info.textContent = `${who.name} · ${(Math.max(0, cur) / 1000).toFixed(1)} s`;
+      toggle.textContent = playing ? '⏸ Pausa' : '▶ Seguir';
+      help.textContent = playing ? 'Toca al ritmo. Desliza a otra flecha para doble; deja el dedo para larga.' : 'En pausa: desliza para moverte, toca una nota para borrarla.';
+      if (!playing) releaseAll()
+    };
+  cur = -1500;
+  start();
+  paint()
+}
+

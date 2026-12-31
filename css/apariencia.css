@@ -1,0 +1,38 @@
+/* Paletas. "morado" es la de siempre y sigue el modo claro/oscuro del teléfono */
+:root{--ac-tx:#fff;--m1:#4b2390;--m2:#120c20;--mtx:#fff}
+:root[data-paleta=oscuro]{--bg:#101114;--pan:#1c1e23;--tx:#f1f2f4;--ac:#8ab4ff;--ac-tx:#000;--m1:#2a2e38;--m2:#0b0c0f;color-scheme:dark}
+:root[data-paleta=claro]{--bg:#f6f7f9;--pan:#fff;--tx:#15171c;--ac:#1457d9;--m1:#fff;--m2:#e4e8f0;--mtx:#15171c;color-scheme:light}
+:root[data-paleta=neon]{--bg:#07020f;--pan:#170b2b;--tx:#f2fbff;--ac:#00f0ff;--ac-tx:#000;--m1:#3a0b6e;--m2:#050109;color-scheme:dark}
+#play,#test,.main{color:var(--ac-tx)}
+
+/* tamaño de botones (nunca menos de 48 px) */
+:root[data-tam=grande]{--alto:56px}:root[data-tam=muy]{--alto:64px}
+:root:is([data-tam=grande],[data-tam=muy]) :is(.r,.box,.apar) :is(button,select,input:not([type=checkbox],[type=radio]),label.b){min-height:var(--alto);font-size:16px}
+
+/* menú y pantalla de carga */
+#menu{position:fixed;inset:0;z-index:50;overflow:auto;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));text-align:center;font-family:system-ui}
+#menu,#carga{color:var(--mtx);background:var(--dib,linear-gradient(#0000,#0000)),radial-gradient(circle at 50% 0,var(--m1),var(--m2) 65%)}
+:root[data-fondo=pistas]{--dib:repeating-linear-gradient(90deg,#0000 0 calc(25% - 2px),#8883 0 25%)}
+:root[data-fondo=flechas]{--dib:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cpath d='M16 30l20-16 20 16M16 52l20-16 20 16' fill='none' stroke='%23888' stroke-opacity='.25' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E")}
+:root[data-fondo=propio] :is(#menu,#carga){color:#fff;background:linear-gradient(#0009,#0009),var(--foto,none) center/cover,#120c20}
+#menu>button{display:block;width:100%;max-width:340px;min-height:var(--alto,52px);margin:10px auto;font-size:18px}
+:root[data-menu=cuadros] #menu>button{display:inline-block;vertical-align:top;width:calc(50% - 8px);max-width:170px;min-height:104px;margin:4px}
+:root[data-menu=pista] #menu>button{text-align:left;padding-left:18px;border-left:12px solid #c24b99}
+:root[data-menu=pista] #menu>button:nth-of-type(4n+2){border-left-color:#0cc}
+:root[data-menu=pista] #menu>button:nth-of-type(4n+3){border-left-color:#12c805}
+:root[data-menu=pista] #menu>button:nth-of-type(4n){border-left-color:#f9393f}
+.apar{max-width:420px;margin:auto;display:flex;flex-direction:column;gap:8px;text-align:left}
+.apar :is(button,select,input){display:block;width:100%;min-height:48px}
+
+/* animaciones: solo transform y opacidad */
+@keyframes entra{from{opacity:0;transform:translateY(14px)}}
+@keyframes golpe{12%{transform:translateY(-8px) scale(1.3)}35%{transform:none}}
+#menu>button{animation:entra .25s backwards}
+#menu>button:nth-of-type(2){animation-delay:.05s}#menu>button:nth-of-type(3){animation-delay:.1s}#menu>button:nth-of-type(n+4){animation-delay:.15s}
+.flechas span{display:inline-block;animation:golpe 1.6s infinite}
+.flechas span:nth-child(2){animation-delay:.2s}.flechas span:nth-child(3){animation-delay:.4s}.flechas span:nth-child(4){animation-delay:.6s}
+.modal .box,.apar{animation:entra .18s}
+button,label.b{transition:transform .08s,filter .08s}
+:is(button,label.b):active:not(#recp button){transform:scale(.95);filter:brightness(1.2)}
+:root[data-anim=no] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){:root:not([data-anim=si]) *{animation:none!important;transition:none!important}}

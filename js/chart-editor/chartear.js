@@ -276,3 +276,12 @@ function carrilesMenu(act) {
     btn(box, 'Cerrar', close)
   }, { replace: act !== undefined })
 }
+
+/* botón visible en la pantalla principal */
+addEventListener('load', () => {
+  const b = document.createElement('button');
+  b.id = 'carriles';
+  b.textContent = '➕ Carriles extra';
+  b.onclick = () => { stop(); carrilesMenu() };
+  $('auto').after(b)
+});

@@ -72,7 +72,15 @@ new ResizeObserver(resize).observe(cv);
 
 let rate = 1, onlyVoices = false;
 
-for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'input', 'change', 'click']) document.addEventListener(ev, () => dirty = true);
+/* pointermove no marca dirty en cada pixel: solo al soltar/tocar o en input (evita lag al arrastrar) */
+for (const ev of ['pointerdown', 'pointerup', 'input', 'change', 'click']) document.addEventListener(ev, () => dirty = true);
+let _moveDirtyT = 0;
+document.addEventListener('pointermove', () => {
+  const n = performance.now();
+  if (n - _moveDirtyT < 32) return; /* ~30 fps de redibujado máximo al arrastrar */
+  _moveDirtyT = n;
+  dirty = true;
+});
 let recOn = false;
 
 

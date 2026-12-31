@@ -320,13 +320,18 @@ class Tercera${id.replace(/[^a-z0-9]/g, '')} extends Module {
     if (rival == null || game.currentStage == null) return;
     if (juego != game) { juego = game; linea = null; }
     if (linea == null) {
-      linea = new Strumline(NoteStyleRegistry.instance.fetchEntry("funkin"), false, rival.scrollSpeed);
+      /* Mismo estilo y escala que el rival para que las flechas no salgan enormes */
+      var estilo = rival.noteStyle != null ? rival.noteStyle : NoteStyleRegistry.instance.fetchEntry("funkin");
+      linea = new Strumline(estilo, false, rival.scrollSpeed);
+      linea.scale.set(rival.scale.x, rival.scale.y);
+      linea.updateHitbox();
+      var ancho = rival.width > 0 ? rival.width : 448;
       if (game.playerStrumline.y > FlxG.height / 2) {
-        linea.x = FlxG.width - rival.x - 448;
+        linea.x = FlxG.width - rival.x - ancho;
         linea.y = rival.y;
       } else {
-        linea.x = (FlxG.width - 448) / 2;
-        linea.y = rival.y > FlxG.height / 2 ? rival.y - 140 : rival.y + 140;
+        linea.x = (FlxG.width - ancho) / 2;
+        linea.y = rival.y > FlxG.height / 2 ? rival.y - rival.height - 20 : rival.y + rival.height + 20;
       }
       linea.cameras = [game.camHUD];
       linea.zIndex = rival.zIndex;
@@ -337,8 +342,20 @@ class Tercera${id.replace(/[^a-z0-9]/g, '')} extends Module {
     for (note in linea.notes.members) {
       if (note == null || !note.alive || note.hasBeenHit || Conductor.instance.songPosition < note.strumTime) continue;
       var dir = note.noteData.data % 4;
-      var nombre = note.noteData.kind.substr(8);
-      var quien = nombre == "" ? game.currentStage.getDad() : game.currentStage.getNamedProp(nombre);
+      var nombre = note.noteData.kind != null ? note.noteData.kind.substr(8) : "";
+      var quien = null;
+      if (nombre != null && nombre != "") {
+        quien = game.currentStage.getNamedProp(nombre);
+      }
+      if (quien == null && nombre != "") {
+        /* Fallback: buscar prop por id del extra */
+        try {
+          for (p in game.currentStage.getAllProps()) {
+            if (p != null && (p.name == nombre || StringTools.endsWith(Std.string(p.name), nombre))) { quien = p; break; }
+          }
+        } catch (e) {}
+      }
+      if (quien == null) quien = game.currentStage.getDad();
       if (quien != null) quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][dir], true);
       linea.playConfirm(dir);
       linea.hitNote(note);

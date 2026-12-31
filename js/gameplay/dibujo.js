@@ -1,6 +1,15 @@
 /* un carril extra con flechas propias */
 const litX = i => list().some(o => o.hoja && o.d % 4 === i && o.t <= cur && cur < o.t + Math.max(o.l || 0, 120));
 const carrilX = () => scene.carriles?.[0], nCols = () => carrilX() ? 12 : 8;
+let _sortedList = null, _sortedAt = 0;
+function sceneSorted() {
+  const now = performance.now();
+  if (!_sortedList || now - _sortedAt > 200 || dirty) {
+    _sortedList = [...scene.list].sort((a, b) => a.z - b.z);
+    _sortedAt = now;
+  }
+  return _sortedList;
+}
 function draw() {
   requestAnimationFrame(draw);
   if (!(playing || dirty)) return;
@@ -264,7 +273,7 @@ function drawStage() {
     c.scale(vz.z, vz.z);
     c.translate(-640, -360)  
 }
-  for (const e of [...scene.list].sort((a, b) => a.z - b.z)) {
+  for (const e of sceneSorted()) {
     const eje = !editing && seguimiento(e);
     if (!eje) { drawEnt(c, editing ? e : movido(e)); continue; }
     const k = camNow();
@@ -642,8 +651,10 @@ async function tocar(k, loop) {
   const st = antesMuerte, f = await dbGet('snd-' + k);
   if (!f || st !== antesMuerte) return null;
   const url = URL.createObjectURL(f), a = new Audio(url), soltar = () => URL.revokeObjectURL(url);
-  a.loop = loop;
-  a.addEventListener('pause', soltar, { once: true }); // también salta al terminar
+  /* retry y loss NUNCA en bucle; solo "over" puede loop */
+  a.loop = !!loop && k === 'over';
+  a.addEventListener('ended', soltar, { once: true });
+  a.addEventListener('pause', soltar, { once: true });
   a.play().catch(soltar);
   return a
 }
@@ -651,15 +662,21 @@ setInterval(async () => {
   if (typeof dead === 'undefined') return; /* principal.js aún no cargó */
   const st = !dead ? 0 : dead.confirm ? 2 : 1;
   if (st === antesMuerte) return;
+  const prev = antesMuerte;
   antesMuerte = st;
-  sonando.forEach(a => a.pause());
+  sonando.forEach(a => { try { a.pause(); a.currentTime = 0; } catch (e) {} });
   sonando = [];
-  if (st === 2) tocar('retry', false);
+  /* retry: una sola vez al pasar a confirm; no se vuelve a disparar durante el fade */
+  if (st === 2 && prev !== 2) {
+    const r = await tocar('retry', false);
+    if (r) sonando.push(r);
+  }
   if (st === 1) {
     const
       musica = async () => {
+        if (antesMuerte !== 1) return;
         const m = await tocar('over', true);
-        if (m) sonando.push(m)      
+        if (m && antesMuerte === 1) sonando.push(m)      
 },
       g = await tocar('loss', false);
     if (g) {

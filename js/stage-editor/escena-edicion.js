@@ -29,11 +29,18 @@ function layout() {
   stEl.style.left = '0';
   stEl.style.top = '0';
   const scEl = typeof sc !== 'undefined' ? sc : document.getElementById('sc');
-  /* teléfonos de 4 GB o menos: menos píxeles que dibujar */
-  const r = Math.min(devicePixelRatio || 1, (navigator.deviceMemory || 8) <= 4 ? 1.15 : 1.5);
+  /* Menos píxeles en edición / poco RAM / zoom alejado: evita lag y cierres al arrastrar lejos */
+  const mem = navigator.deviceMemory || 8;
+  let r = Math.min(devicePixelRatio || 1, mem <= 4 ? 1 : mem <= 6 ? 1.15 : 1.35);
+  if (editing) r = Math.min(r, 1.1);
+  if (typeof vz !== 'undefined' && vz.z < 0.7) r = Math.min(r, 1);
   if (scEl) {
-    scEl.width = Math.round(SW * r);
-    scEl.height = Math.round(SH * r);
+    const nw = Math.round(SW * r), nh = Math.round(SH * r);
+    /* no redimensionar el canvas en cada layout si no cambió (evita parpadeos y GC) */
+    if (scEl.width !== nw || scEl.height !== nh) {
+      scEl.width = nw;
+      scEl.height = nh;
+    }
   }
   const libre = SW - (editing ? 176 : 0);
   K = Math.min(libre / 1280, SH / 720) || 1;

@@ -383,7 +383,12 @@ async function openSong(id) {
   await dbPut('scene-' + mod.cur, scene);
   mod.cur = id;
   const sc_ = await dbGet('scene-' + id);
+  /* Canción nueva o sin escena propia: arranca limpia (no hereda personajes/escena de la anterior) */
   if (sc_) scene = sc_;
+  else {
+    scene = { stageId: 'mi-escenario', custom: false, list: [blank('gf'), blank('dad'), blank('bf')], carriles: [] };
+    await dbPut('scene-' + id, scene);
+  }
   media.clear();
   for (const k in icons) delete icons[k];
   for (const e of scene.list) await prepare(e);

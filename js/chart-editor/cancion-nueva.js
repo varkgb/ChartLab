@@ -97,17 +97,28 @@ async function cancionesMenu(volver) {
       const id = 'c' + Date.now();
       await dbPut('song-' + id, {
         name,
-        bpm: $('bpm').value,
+        bpm: 120,
+        bpmE: '',
+        bpmf: '',
         notes: vacias(),
         events: [],
-        speeds: { ...speeds },
+        speeds: { easy: 1.1, normal: 1.4, hard: 1.7, erect: 2.1, nightmare: 2.5 },
         dif: 'normal'
       });
+      /* Escena propia vacía: no reutiliza personajes ni props de otra canción */
+      await dbPut('scene-' + id, {
+        stageId: 'mi-escenario',
+        custom: false,
+        list: [blank('gf'), blank('dad'), blank('bf')],
+        carriles: []
+      });
+      for (const k of TRACK_KEYS) await dbPut(`aud-${id}-${k}`, null).catch(() => { });
+      for (const k of ['ini', 'fin']) await dbPut(`cine-${id}-${k}`, null).catch(() => { });
       mod.songs.push({ id, name });
       save();
       close();
       await openSong(id);
-      say('Canción nueva. Carga su música con 🎵 Audio.');
+      say('Canción nueva limpia. Carga su música con 🎵 Audio.');
     }, 'main');
 
     btn(box, '⭐ Dificultades y estrellas', () => {

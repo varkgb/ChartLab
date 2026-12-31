@@ -139,17 +139,30 @@ function freeIconMenu(kind, volver) {
       };
     if (e.freeAnim) (async () => {
       const img = await createImageBitmap(e.freeAnim.png), fr = parseAtlas(e.freeAnim.xml);
+      /* frames prefiltrados por animación: no se recalcula en cada frame */
+      const porAnim = {};
+      for (const f of fr) {
+        const b = baseName(f);
+        (porAnim[b] || (porAnim[b] = [])).push(f);
+      }
+      let lastN = -1, lastVer = '';
       const
         tick = () => {
-          if (!cn.isConnected) return;
-          let l = fr.filter(f => baseName(f) === ver), n = Math.floor((performance.now() - t0) * e.freeAnim.fps / 1000);
+          if (!cn.isConnected) { try { img.close(); } catch (e) {} return; }
+          let l = porAnim[ver] || [], n = Math.floor((performance.now() - t0) * e.freeAnim.fps / 1000);
           if (ver === 'confirm' && n >= l.length) {
             ver = 'confirm-hold';
             t0 = performance.now();
             n = 0;
-            l = fr.filter(f => baseName(f) === ver)          
-}
-          const f = l[n % l.length];
+            l = porAnim[ver] || [];
+          }
+          if (n === lastN && ver === lastVer) {
+            requestAnimationFrame(tick);
+            return;
+          }
+          lastN = n; lastVer = ver;
+          const f = l[n % Math.max(1, l.length)];
+          if (!f) { requestAnimationFrame(tick); return; }
           x.clearRect(0, 0, 320, 160);
           x.fillStyle = '#2b2638';
           x.fillRect(40, 50, 275, 60);

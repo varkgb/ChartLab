@@ -78,7 +78,8 @@ function pauseMenu() {
     ]);
     sec('🖼 Escena', [
       ['✏️ Editar escena', () => { closeModal(); edit() }],
-      ['➕ Agregar fondo, objeto o personaje', addMenu]]);
+      ['➕ Agregar fondo, objeto o personaje', addMenu],
+      ['🎬 Cinemáticas (inicio/final)', () => typeof cineMenu === 'function' ? cineMenu() : say('Cinemáticas no disponibles')]]);
     sec('🏹 Flechas y vida', [
       ['💀 Instakill, daño y especiales', () => specialMenu()],
       [canDie ? '💀 Morir: sí' : '🛡 Morir: no', () => {
@@ -89,6 +90,7 @@ function pauseMenu() {
         pauseMenu()      
 }]]);
     btn(g, '⚔ Mecánicas', () => typeof mecanicasHub === 'function' ? mecanicasHub() : mecMenu());
+    if (typeof cineMenu === 'function') btn(g, '🎬 Cinemáticas', cineMenu);
     btn(g, '💾 Guardar mod en ZIP', () => {
       leave();
       saveZip()    

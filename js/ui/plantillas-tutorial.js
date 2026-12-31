@@ -29,7 +29,7 @@ function plantillasMenu() {
       if (!events.length) return say('No hay eventos en esta canción.');
       const nombre = prompt('Nombre de la plantilla de eventos', 'Mis eventos');
       if (!nombre) return;
-      const copia = events.map(q => ({ t: q.t, e: q.e, v: { ...q.v } }));
+      const copia = evAqui().map(q => ({ t: q.t, e: q.e, v: { ...q.v } }));
       const base = copia[0]?.t || 0;
       const rel = copia.map(q => ({ ...q, t: q.t - base }));
       p.eventos.push({ id: 'e' + Date.now(), name: nombre.trim(), items: rel });

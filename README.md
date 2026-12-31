@@ -3,7 +3,7 @@
 **Charter editor y creador de mods y semanas de
 Friday Night Funkin' desde Android.**
 
-👉 **[Abrir ChartLab](https://varkgb.github.io/ModLab)**
+👉 **[Abrir ModLab](https://varkgb.github.io/ModLab)**
 
 ## Qué puedes hacer
 - Crear y editar charts

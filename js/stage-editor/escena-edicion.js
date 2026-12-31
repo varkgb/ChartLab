@@ -26,7 +26,8 @@ function layout() {
   stEl.style.left = '0';
   stEl.style.top = '0';
   const scEl = typeof sc !== 'undefined' ? sc : document.getElementById('sc');
-  const r = Math.min(devicePixelRatio || 1, 1.5);
+  /* teléfonos de 4 GB o menos: menos píxeles que dibujar */
+  const r = Math.min(devicePixelRatio || 1, (navigator.deviceMemory || 8) <= 4 ? 1.15 : 1.5);
   if (scEl) {
     scEl.width = Math.round(SW * r);
     scEl.height = Math.round(SH * r);

@@ -42,9 +42,8 @@ function rhythm() {
       try { localStorage.setItem('fnf-singHold', String(v)); } catch (e) {}
       scene.custom = true;
     });
-    for (const k of ['bf', 'dad', 'gf']) {
-      const e = ent(k);
-      el(box, 'b', LABEL[k] + ': ' + e.name);
+    for (const e of [ent('bf'), ent('dad'), ent('gf'), ...scene.list.filter(q => q.kind === 'extra')]) {
+      el(box, 'b', (LABEL[e.kind] || 'Extra') + ': ' + e.name);
       num('Velocidad de la animación idle (1 = normal, 2 = doble)', e.idleSpeed || 1, .1, 4, .1, v => {
         e.idleSpeed = v;
         scene.custom = true      

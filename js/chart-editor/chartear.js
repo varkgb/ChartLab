@@ -289,7 +289,9 @@ class ${cls} extends Module {
   override function onUpdate(event) {
     super.onUpdate(event);
     var game = PlayState.instance;
-    if (game == null || game.currentSong == null || game.currentSong.id != "${id}") return;
+    if (game == null || game.currentSong == null) return;
+    var sid2:String = Std.string(game.currentSong.id != null ? game.currentSong.id : "");
+    if (sid2 != "" && sid2 != "${id}" && sid2.indexOf("${id}") < 0 && "${id}".indexOf(sid2) < 0) return;
     var rival = game.opponentStrumline;
     if (rival == null) return;
     try {
@@ -336,7 +338,10 @@ class ${cls} extends Module {
 
   override function onSongLoaded(event) {
     super.onSongLoaded(event);
-    if (event == null || event.id != "${id}") return;
+    if (event == null) return;
+    /* id flexible: a veces el juego usa otro slug */
+    var eid:String = Std.string(event.id != null ? event.id : "");
+    if (eid != "" && eid != "${id}" && eid.indexOf("${id}") < 0 && "${id}".indexOf(eid) < 0) return;
     var otras:Array<Dynamic> = [];
     notas = [];
     for (n in event.notes) {
@@ -353,7 +358,9 @@ class ${cls} extends Module {
     super.onUpdate(event);
     var game = PlayState.instance;
     if (game == null) return;
-    if (game.currentSong == null || game.currentSong.id != "${id}") return;
+    if (game.currentSong == null) return;
+    var sid:String = Std.string(game.currentSong.id != null ? game.currentSong.id : "");
+    if (sid != "" && sid != "${id}" && sid.indexOf("${id}") < 0 && "${id}".indexOf(sid) < 0) return;
     var rival = game.opponentStrumline;
     if (rival == null || game.currentStage == null) return;
     if (juego != game) {

@@ -427,64 +427,111 @@ function menuExportScript() {
   const positions = {};
   for (const b of natives) positions[b.action] = { x: +b.x || 0.5, y: +b.y || 0.5 };
   const posLines = Object.entries(positions).map(([a, p]) =>
-    `    if (act == "${a}") { nx = w * ${Number(p.x)}; ny = h * ${Number(p.y)}; }`
+    `            if (act == "${a}") { nx = w * ${Number(p.x)}; ny = h * ${Number(p.y)}; }`
   ).join('\n');
 
-  /* Patrón como OptionsModule: onStateChangeEnd + recorrer items del menú */
-  return `import funkin.modding.module.Module;
+  /* Igual que MarioMadnessOptionsMenu: página en Options + intento MainMenu */
+  return `import Std;
+import Reflect;
 import flixel.FlxG;
 import flixel.text.FlxText;
+import funkin.modding.module.Module;
+import funkin.ui.options.OptionsState;
+import funkin.ui.options.PreferencesMenu;
+import funkin.save.Save;
 import StringTools;
 
 using StringTools;
 
-/**
- * ModLab Main Menu — reubica botones nativos (skin intacto).
- * Inspirado en el patrón onStateChangeEnd de mods de Options.
- */
 class ModLabMainMenu extends Module {
-  var lastState:String = "";
-
   function new() {
-    super("modlab-main-menu", 50);
+    super("modlab-main-menu");
   }
 
-  override function onStateChangeEnd(event) {
-    super.onStateChangeEnd(event);
+  override function onStateChangeEnd(e:Dynamic) {
+    super.onStateChangeEnd(e);
     try {
-      var st = event != null ? event.targetState : FlxG.state;
-      applyToState(st);
-    } catch (e:Dynamic) {}
+      if (Std.isOfType(e.targetState, OptionsState)) buildOptionsPage(e.targetState);
+    } catch (err:Dynamic) {}
+    try {
+      applyMainMenu(e.targetState);
+    } catch (err2:Dynamic) {}
   }
 
   override function onUpdate(event) {
     super.onUpdate(event);
-    try {
-      var name = Type.getClassName(Type.getClass(FlxG.state));
-      if (name != null && name.indexOf("MainMenu") >= 0) applyToState(FlxG.state);
-    } catch (e:Dynamic) {}
+    try { applyMainMenu(FlxG.state); } catch (e:Dynamic) {}
   }
 
-  function applyToState(state:Dynamic) {
+  /* --- Options (patrón Mario Madness) --- */
+  function buildOptionsPage(state:Dynamic) {
+    var codex = Reflect.field(state, "optionsCodex");
+    if (codex == null) return;
+    var pages = Reflect.field(codex, "pages");
+    if (pages == null) return;
+    if (pages.exists("ModLab Menu")) return;
+
+    var mainPage = pages.get("options");
+    if (mainPage == null) return;
+
+    var myMenu:PreferencesMenu = new PreferencesMenu();
+    codex.addPage("ModLab Menu", myMenu);
+    myMenu.items.clear();
+    myMenu.preferenceItems.clear();
+    myMenu.preferenceDesc = [];
+    myMenu.onExit.add(function() {
+      var cur = FlxG.state;
+      var c2 = Reflect.field(cur, "optionsCodex");
+      if (c2 != null) c2.switchPage("options");
+      else {
+        try { FlxG.switchState(Type.createInstance(Type.resolveClass("funkin.ui.mainmenu.MainMenuState"), [])); } catch (e:Dynamic) {}
+      }
+    });
+    myMenu.createPrefItemCheckbox(
+      "ModLab menu layout",
+      "Layout exported from ModLab (positions in data/modlab/main-menu.json).",
+      function(val:Bool) {},
+      true
+    );
+
+    var already = false;
+    try {
+      for (item in mainPage.items.members) {
+        if (item != null && item.label != null && item.label.text == "ModLab Menu") already = true;
+      }
+    } catch (e:Dynamic) {}
+    if (!already) {
+      try {
+        mainPage.createItem("ModLab Menu", function() {
+          var c3 = Reflect.field(FlxG.state, "optionsCodex");
+          if (c3 != null) c3.switchPage("ModLab Menu");
+        });
+        var newItem = mainPage.items.members.pop();
+        mainPage.items.members.insert(0, newItem);
+        for (i in 0...mainPage.items.members.length) {
+          mainPage.items.members[i].y = 100 + (i * 100);
+        }
+      } catch (e:Dynamic) {}
+    }
+  }
+
+  /* --- Main menu reposition (si el state expone textos) --- */
+  function applyMainMenu(state:Dynamic) {
     if (state == null) return;
     var name:String = null;
     try { name = Type.getClassName(Type.getClass(state)); } catch (e:Dynamic) { return; }
-    if (name == null || name.indexOf("MainMenu") < 0) return;
+    if (name == null) return;
+    var lowName = name.toLowerCase();
+    if (lowName.indexOf("mainmenu") < 0) return;
 
     var w:Float = FlxG.width;
     var h:Float = FlxG.height;
-
-    /* 1) menuItems / items estilo TextMenuItem */
     tryMoveList(state, "menuItems", w, h);
     tryMoveList(state, "items", w, h);
-
-    /* 2) members del state (AtlasText / FlxText) */
     try {
       var members:Dynamic = state.members;
-      if (members != null) {
-        for (m in members) moveIfMatch(m, w, h);
-      }
-    } catch (e2:Dynamic) {}
+      if (members != null) for (m in members) moveIfMatch(m, w, h);
+    } catch (e:Dynamic) {}
   }
 
   function tryMoveList(state:Dynamic, field:String, w:Float, h:Float) {
@@ -505,10 +552,13 @@ class ModLabMainMenu extends Module {
       if (Std.isOfType(m, FlxText)) txt = (cast m:FlxText).text;
     } catch (e:Dynamic) {}
     if (txt == null) {
-      try { txt = Std.string(Reflect.field(m, "name")); } catch (e:Dynamic) {}
+      try {
+        var lab = Reflect.field(m, "label");
+        if (lab != null) txt = Std.string(Reflect.field(lab, "text"));
+      } catch (e:Dynamic) {}
     }
     if (txt == null) {
-      try { txt = Std.string(Reflect.field(m, "label")); } catch (e:Dynamic) {}
+      try { txt = Std.string(Reflect.field(m, "name")); } catch (e:Dynamic) {}
     }
     if (txt == null) return;
     var low = txt.toLowerCase();
@@ -523,8 +573,7 @@ class ModLabMainMenu extends Module {
     var ny:Float = h * 0.5;
 ${posLines}
     try {
-      var mw:Float = 0;
-      var mh:Float = 0;
+      var mw:Float = 0; var mh:Float = 0;
       try { mw = m.width; mh = m.height; } catch (e:Dynamic) {}
       m.x = nx - mw / 2;
       m.y = ny - mh / 2;

@@ -208,6 +208,8 @@ class ${cls} extends Module {
   var espera = 0.0;
   var conBytes = false;
   var fallo = false;
+  var previaHecha = null;
+  var faltan = 0.0; // segundos de video que quedan antes del conteo
 
   function new() { super("${sn}-cine"); }
 
@@ -226,6 +228,7 @@ class ${cls} extends Module {
     quiere = true;
     pausado = false;
     fallo = false;
+    faltan = 0.0;
   }
 
   // lo llama el evento "Video de fondo" del chart
@@ -242,6 +245,17 @@ class ${cls} extends Module {
       vistoIni = PlayState.instance;
       event.cancel();
       VideoCutscene.play(Paths.videos("${sn}/ini"), CutsceneType.STARTING);
+      return;
+    }
+    if (!${hay.bg ? 'true' : 'false'}) return;
+    if (faltan > 0) { event.cancel(); return; }
+    sonando = true;
+    // primero el video solo; el conteo se lanza 3 segundos después
+    if (previaHecha != PlayState.instance) {
+      previaHecha = PlayState.instance;
+      faltan = 3.0;
+      PlayState.instance.isInCutscene = true; // que no corran las notas mientras tanto
+      event.cancel();
     }
   }
 
@@ -256,6 +270,13 @@ class ${cls} extends Module {
     super.onUpdate(event);
     if (!${hay.bg ? 'true' : 'false'} || !esta()) return;
     revisarPartida();
+    if (faltan > 0) {
+      faltan -= FlxG.elapsed;
+      if (faltan <= 0) {
+        PlayState.instance.isInCutscene = false;
+        PlayState.instance.startCountdown();
+      }
+    }
     if (!sonando || fallo) return;
     if (video == null) { crear(); return; }
 
@@ -352,7 +373,9 @@ class ${cls} extends Module {
 
   override function onPause(event) {
     super.onPause(event);
-    if (!esta() || video == null) return;
+    if (!esta()) return;
+    if (faltan > 0) { event.cancel(); return; } // sin pausa durante esos 3 segundos
+    if (video == null) return;
     pausado = true;
     video.pause();
   }
@@ -371,6 +394,8 @@ class ${cls} extends Module {
     quitar();
     quiere = true;
     fallo = false;
+    previaHecha = null;
+    faltan = 0.0;
   }
 
   override function onGameOver(event) {

@@ -1,17 +1,32 @@
-/* ---------- Editor del menú principal del juego (exportado) ---------- */
-/* Solo afecta al mod exportado. Texto + posición libre + apartados extra. */
+/* ---------- Editor del menú principal (solo mod exportado) ----------
+ * Botones nativos (Story/Freeplay/Upgrade/Credits/Options):
+ *   - Solo se REUBICAN. El skin/textura del juego no se cambia.
+ * Texto suelto y botones custom: texto plano.
+ * Previsualización: vertical u horizontal (como el menú del teléfono).
+ */
+
+const NATIVE_ACTIONS = new Set(['story', 'freeplay', 'credits', 'options', 'upgrade']);
 
 const MENU_ACTIONS = [
-  ['story', 'Story Mode'],
-  ['freeplay', 'Freeplay'],
-  ['credits', 'Credits'],
-  ['options', 'Options'],
-  ['upgrade', 'Upgrade (no ads)'],
+  ['story', 'Story Mode (skin del juego)'],
+  ['freeplay', 'Freeplay (skin del juego)'],
+  ['credits', 'Credits (skin del juego)'],
+  ['options', 'Options (skin del juego)'],
+  ['upgrade', 'Upgrade (skin del juego)'],
   ['extra', 'Abrir apartado extra…'],
   ['song', 'Iniciar canción del extra…'],
   ['back', 'Regresar (atrás)'],
-  ['none', 'Pantalla negra «No hay nada aún»']
+  ['none', 'Pantalla negra «No hay nada aún»'],
+  ['text', 'Solo texto (sin acción)']
 ];
+
+const NATIVE_LABEL = {
+  story: 'STORY MODE',
+  freeplay: 'FREEPLAY',
+  upgrade: 'UPGRADE (NO ADS)',
+  credits: 'CREDITS',
+  options: 'OPTIONS'
+};
 
 function menuDefault() {
   return {
@@ -19,39 +34,45 @@ function menuDefault() {
       id: 'main',
       name: 'Principal',
       buttons: [
-        { id: 'b-story', text: 'STORY MODE', x: 0.5, y: 0.28, action: 'story' },
-        { id: 'b-free', text: 'FREEPLAY', x: 0.5, y: 0.42, action: 'freeplay' },
-        { id: 'b-up', text: 'UPGRADE (NO ADS)', x: 0.5, y: 0.56, action: 'upgrade' },
-        { id: 'b-cr', text: 'CREDITS', x: 0.5, y: 0.70, action: 'credits' }
+        { id: 'b-story', kind: 'native', text: 'STORY MODE', x: 0.5, y: 0.28, action: 'story' },
+        { id: 'b-free', kind: 'native', text: 'FREEPLAY', x: 0.5, y: 0.42, action: 'freeplay' },
+        { id: 'b-up', kind: 'native', text: 'UPGRADE (NO ADS)', x: 0.5, y: 0.56, action: 'upgrade' },
+        { id: 'b-cr', kind: 'native', text: 'CREDITS', x: 0.5, y: 0.70, action: 'credits' }
       ]
     }],
-    extras: []
+    extras: [],
+    navArrows: false
   };
 }
 
 function menuData() {
   if (!mod.mainMenu || !mod.mainMenu.pages || !mod.mainMenu.pages.length)
     mod.mainMenu = menuDefault();
+  /* migrar botones viejos sin kind */
+  for (const p of mod.mainMenu.pages) {
+    for (const b of (p.buttons || [])) {
+      if (!b.kind) b.kind = NATIVE_ACTIONS.has(b.action) ? 'native' : (b.action === 'text' ? 'text' : 'custom');
+    }
+  }
   return mod.mainMenu;
 }
 
 function menuSave() {
   try { save(); } catch (e) { }
-  say('Menú guardado');
 }
 
 function menuEditor(volver) {
   const data = menuData();
   let pageId = data.pages[0].id;
   let sel = null;
+  let landscape = false;
 
   const pageOf = () => data.pages.find(p => p.id === pageId) || data.pages[0];
   const extraOf = id => (data.extras || []).find(e => e.id === id);
 
   full('Menú principal del juego', (box, close) => {
-    el(box, 'div', 'Solo se aplica al exportar el mod. Arrastra los botones en la vista. Texto solamente (sin imágenes aún).');
+    el(box, 'div', 'Al exportar: los botones nativos (Story, Freeplay…) solo cambian de sitio; el skin del juego se conserva. Puedes añadir texto suelto y apartados extra.');
 
-    /* selector de página */
     const pageRow = el(box, 'div', null, 'grid');
     const refreshPageSel = () => {
       pageRow.textContent = '';
@@ -59,7 +80,8 @@ function menuEditor(volver) {
         ...data.pages.map(p => [p.id, '📄 ' + p.name]),
         ...(data.extras || []).map(e => ['extra:' + e.id, '🧩 ' + e.name])
       ];
-      const s = sel_(pageRow, 'Página / apartado', opts, pageId.startsWith('extra:') ? pageId : pageId);
+      const cur = pageId;
+      const s = sel_(pageRow, 'Página / apartado', opts, cur);
       s.onchange = () => {
         pageId = s.value;
         sel = null;
@@ -67,12 +89,31 @@ function menuEditor(volver) {
       };
     };
 
-    /* canvas preview */
+    const orientRow = el(box, 'div', null, 'grid');
+    const setOrientBtn = () => {
+      orientRow.textContent = '';
+      btn(orientRow, landscape ? '📱 Volver a vertical' : '🖥 Pantalla grande (horizontal)', () => {
+        landscape = !landscape;
+        applySize();
+        paint();
+        setOrientBtn();
+      }, 'main');
+    };
+
     const cn = el(box, 'canvas');
-    cn.width = 360;
-    cn.height = 480;
-    cn.style.cssText = 'width:100%;max-width:360px;height:auto;aspect-ratio:3/4;background:#f5d547;border-radius:8px;touch-action:none;align-self:center';
     const ctx = cn.getContext('2d');
+    const applySize = () => {
+      if (landscape) {
+        cn.width = 640;
+        cn.height = 360;
+        cn.style.cssText = 'width:100%;max-width:640px;height:auto;aspect-ratio:16/9;background:#f5d547;border-radius:8px;touch-action:none;align-self:center';
+      } else {
+        cn.width = 360;
+        cn.height = 480;
+        cn.style.cssText = 'width:100%;max-width:360px;height:auto;aspect-ratio:3/4;background:#f5d547;border-radius:8px;touch-action:none;align-self:center';
+      }
+    };
+    applySize();
 
     const items = () => {
       if (pageId.startsWith('extra:')) {
@@ -82,13 +123,20 @@ function menuEditor(volver) {
       return pageOf().buttons || [];
     };
 
+    const labelOf = b => {
+      if (b.kind === 'native' || NATIVE_ACTIONS.has(b.action))
+        return NATIVE_LABEL[b.action] || b.text || b.action;
+      return b.text || (b.kind === 'text' ? 'Texto' : 'BOTÓN');
+    };
+
     const hit = (mx, my) => {
+      ctx.font = 'bold 20px system-ui,sans-serif';
       const list = items();
       for (let i = list.length - 1; i >= 0; i--) {
         const b = list[i];
         const bx = b.x * cn.width, by = b.y * cn.height;
-        const tw = ctx.measureText(b.text || 'BOTÓN').width || 80;
-        const w = Math.max(120, tw + 24), h = 36;
+        const tw = ctx.measureText(labelOf(b)).width || 80;
+        const w = Math.max(100, tw + 24), h = 36;
         if (mx >= bx - w / 2 && mx <= bx + w / 2 && my >= by - h / 2 && my <= by + h / 2) return b;
       }
       return null;
@@ -97,48 +145,72 @@ function menuEditor(volver) {
     const paint = () => {
       ctx.fillStyle = '#f5d547';
       ctx.fillRect(0, 0, cn.width, cn.height);
-      /* doodle fondo simple */
-      ctx.strokeStyle = 'rgba(180,100,20,.25)';
+      ctx.strokeStyle = 'rgba(180,100,20,.2)';
       ctx.lineWidth = 2;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 6; i++) {
         ctx.beginPath();
-        ctx.moveTo(Math.random() * cn.width, Math.random() * cn.height);
-        ctx.lineTo(Math.random() * cn.width, Math.random() * cn.height);
+        ctx.moveTo((i * 97) % cn.width, 0);
+        ctx.lineTo((i * 53) % cn.width, cn.height);
         ctx.stroke();
       }
-      ctx.font = 'bold 22px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const b of items()) {
         const bx = b.x * cn.width, by = b.y * cn.height;
-        const label = b.text || 'BOTÓN';
+        const label = labelOf(b);
+        const isNative = b.kind === 'native' || NATIVE_ACTIONS.has(b.action);
+        const isText = b.kind === 'text' || b.action === 'text';
+        ctx.font = isNative ? 'bold 26px system-ui,sans-serif' : (isText ? '18px system-ui,sans-serif' : 'bold 20px system-ui,sans-serif');
         const tw = ctx.measureText(label).width;
-        const w = Math.max(120, tw + 28), h = 40;
+        const w = Math.max(100, tw + 28), h = isNative ? 44 : 36;
         if (sel && sel.id === b.id) {
-          ctx.fillStyle = 'rgba(0,0,0,.15)';
-          ctx.fillRect(bx - w / 2 - 4, by - h / 2 - 4, w + 8, h + 8);
+          ctx.fillStyle = 'rgba(0,80,200,.2)';
+          ctx.fillRect(bx - w / 2 - 6, by - h / 2 - 6, w + 12, h + 12);
+          ctx.strokeStyle = '#06f';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx - w / 2 - 6, by - h / 2 - 6, w + 12, h + 12);
         }
-        /* sombra texto estilo menú */
-        ctx.fillStyle = '#000';
-        ctx.fillText(label, bx + 2, by + 2);
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 4;
-        ctx.strokeText(label, bx, by);
-        ctx.fillText(label, bx, by);
+        if (isNative) {
+          /* imitar skin del juego: relleno + borde grueso */
+          ctx.fillStyle = '#000';
+          ctx.fillText(label, bx + 3, by + 3);
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 6;
+          ctx.strokeText(label, bx, by);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(label, bx, by);
+        } else if (isText) {
+          ctx.fillStyle = '#222';
+          ctx.fillText(label, bx, by);
+        } else {
+          ctx.fillStyle = '#000';
+          ctx.fillText(label, bx + 2, by + 2);
+          ctx.fillStyle = '#ffe';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 3;
+          ctx.strokeText(label, bx, by);
+          ctx.fillText(label, bx, by);
+        }
       }
       if (!items().length) {
         ctx.fillStyle = '#333';
         ctx.font = '16px system-ui';
         ctx.fillText('Sin botones — agrega uno', cn.width / 2, cn.height / 2);
       }
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.font = '11px system-ui';
+      ctx.textAlign = 'left';
+      ctx.fillText(landscape ? 'Horizontal (como el menú del juego)' : 'Vertical', 8, 14);
     };
 
     let dragging = null, ox = 0, oy = 0;
     const pos = e => {
       const r = cn.getBoundingClientRect();
       const t = e.touches ? e.touches[0] : e;
-      return { x: (t.clientX - r.left) * (cn.width / r.width), y: (t.clientY - r.top) * (cn.height / r.height) };
+      return {
+        x: (t.clientX - r.left) * (cn.width / r.width),
+        y: (t.clientY - r.top) * (cn.height / r.height)
+      };
     };
     cn.onpointerdown = e => {
       cn.setPointerCapture(e.pointerId);
@@ -159,53 +231,66 @@ function menuEditor(volver) {
       dragging.y = Math.min(0.95, Math.max(0.05, (p.y - oy) / cn.height));
       paint();
     };
-    cn.onpointerup = () => { dragging = null; menuSave(); };
+    cn.onpointerup = () => {
+      dragging = null;
+      menuSave();
+    };
 
     const panel = el(box, 'div', '');
     const editPanel = () => {
       panel.textContent = '';
       if (!sel) {
-        el(panel, 'div', 'Toca un botón en la vista para editarlo.');
+        el(panel, 'div', 'Toca un botón en la vista para moverlo o editarlo.');
         return;
       }
-      el(panel, 'b', 'Botón seleccionado');
-      const ti = inp_(panel, 'Texto', 'text', sel.text || '');
-      ti.oninput = () => { sel.text = ti.value; paint(); };
-      ti.onchange = () => menuSave();
+      const isNative = sel.kind === 'native' || NATIVE_ACTIONS.has(sel.action);
+      const isText = sel.kind === 'text' || sel.action === 'text';
 
-      const actOpts = MENU_ACTIONS.map(([v, t]) => [v, t]);
-      const act = sel_(panel, 'Al tocarlo', actOpts, sel.action || 'none');
-      act.onchange = () => {
-        sel.action = act.value;
-        if (act.value === 'extra' && !(data.extras || []).length) {
-          say('Primero crea un apartado extra.');
+      if (isNative) {
+        el(panel, 'b', 'Botón del juego: ' + (NATIVE_LABEL[sel.action] || sel.action));
+        el(panel, 'div', 'Solo se mueve de sitio. El dibujo/skin lo pone el juego; aquí no se cambia el texto real.');
+        el(panel, 'div', 'Acción fija: ' + sel.action);
+      } else if (isText) {
+        el(panel, 'b', 'Texto suelto');
+        const ti = inp_(panel, 'Texto', 'text', sel.text || '');
+        ti.oninput = () => { sel.text = ti.value; paint(); };
+        ti.onchange = () => menuSave();
+      } else {
+        el(panel, 'b', 'Botón personalizado');
+        const ti = inp_(panel, 'Texto', 'text', sel.text || '');
+        ti.oninput = () => { sel.text = ti.value; paint(); };
+        ti.onchange = () => menuSave();
+        const actOpts = MENU_ACTIONS.filter(([v]) => !NATIVE_ACTIONS.has(v) || v === sel.action);
+        const act = sel_(panel, 'Al tocarlo', actOpts, sel.action || 'none');
+        act.onchange = () => {
+          sel.action = act.value;
+          if (act.value === 'text') sel.kind = 'text';
+          editPanel();
+          menuSave();
+        };
+        if (sel.action === 'extra') {
+          const exOpts = (data.extras || []).map(e => [e.id, e.name]);
+          if (!exOpts.length) el(panel, 'div', 'Crea un apartado extra primero.');
+          else {
+            const es = sel_(panel, '¿Cuál apartado?', exOpts, sel.target || exOpts[0][0]);
+            es.onchange = () => { sel.target = es.value; menuSave(); };
+            sel.target = sel.target || exOpts[0][0];
+          }
         }
-        editPanel();
-        menuSave();
-      };
-
-      if (sel.action === 'extra') {
-        const exOpts = (data.extras || []).map(e => [e.id, e.name]);
-        if (!exOpts.length) el(panel, 'div', 'No hay apartados extra. Crea uno abajo.');
-        else {
-          const es = sel_(panel, '¿Cuál apartado?', exOpts, sel.target || exOpts[0][0]);
-          es.onchange = () => { sel.target = es.value; menuSave(); };
-          sel.target = sel.target || exOpts[0][0];
+        if (sel.action === 'song') {
+          const songs = (mod.songs || []).map(q => [q.id, q.name || q.id]);
+          if (!songs.length) el(panel, 'div', 'No hay canciones.');
+          else {
+            const ss = sel_(panel, 'Canción', songs, sel.target || songs[0][0]);
+            ss.onchange = () => { sel.target = ss.value; menuSave(); };
+            sel.target = sel.target || songs[0][0];
+          }
+          const hide = sel_(panel, '¿También en Freeplay?', [['1', 'Sí'], ['0', 'No']], sel.hideFreeplay ? '0' : '1');
+          hide.onchange = () => { sel.hideFreeplay = hide.value === '0'; menuSave(); };
         }
       }
-      if (sel.action === 'song') {
-        const songs = (mod.songs || []).map(q => [q.id, q.name || q.id]);
-        if (!songs.length) el(panel, 'div', 'No hay canciones en el mod.');
-        else {
-          const ss = sel_(panel, 'Canción a iniciar', songs, sel.target || songs[0][0]);
-          ss.onchange = () => { sel.target = ss.value; menuSave(); };
-          sel.target = sel.target || songs[0][0];
-        }
-        const hide = sel_(panel, '¿Aparece también en Freeplay?', [['1', 'Sí'], ['0', 'No (solo desde este botón)']], sel.hideFreeplay ? '0' : '1');
-        hide.onchange = () => { sel.hideFreeplay = hide.value === '0'; menuSave(); };
-      }
 
-      btn(panel, '🗑 Borrar este botón', () => {
+      btn(panel, '🗑 Quitar de la plantilla', () => {
         const list = items();
         const i = list.indexOf(sel);
         if (i >= 0) list.splice(i, 1);
@@ -217,25 +302,53 @@ function menuEditor(volver) {
     };
 
     const tools = el(box, 'div', null, 'grid');
-    btn(tools, '➕ Agregar botón', () => {
-      const list = items();
-      const id = 'b' + Date.now();
+    btn(tools, '➕ Botón nativo del juego', () => {
+      const faltan = [...NATIVE_ACTIONS].filter(a => !items().some(b => b.action === a));
+      if (!faltan.length) return say('Ya están todos los nativos en esta página');
+      const a = faltan[0];
       const b = {
-        id,
-        text: 'NUEVO',
+        id: 'n-' + a + '-' + Date.now(),
+        kind: 'native',
+        text: NATIVE_LABEL[a],
         x: 0.5,
         y: 0.5,
-        action: pageId.startsWith('extra:') ? 'none' : 'none'
+        action: a
       };
+      items().push(b);
+      sel = b;
+      paint();
+      editPanel();
+      menuSave();
+    });
+    btn(tools, '🔤 Añadir texto', () => {
+      const b = {
+        id: 't' + Date.now(),
+        kind: 'text',
+        text: 'Texto nuevo',
+        x: 0.5,
+        y: 0.5,
+        action: 'text'
+      };
+      items().push(b);
+      sel = b;
+      paint();
+      editPanel();
+      menuSave();
+    });
+    btn(tools, '➕ Botón personalizado', () => {
+      const b = {
+        id: 'c' + Date.now(),
+        kind: 'custom',
+        text: 'NUEVO',
+        x: 0.5,
+        y: 0.55,
+        action: 'none'
+      };
+      items().push(b);
       if (pageId.startsWith('extra:')) {
         const ex = extraOf(pageId.slice(6));
-        if (!ex) return;
-        (ex.buttons || (ex.buttons = [])).push(b);
-        /* siempre ofrecer back si no hay */
-        if (!ex.buttons.some(x => x.action === 'back'))
-          ex.buttons.push({ id: 'back-' + ex.id, text: '← REGRESAR', x: 0.5, y: 0.9, action: 'back' });
-      } else {
-        pageOf().buttons.push(b);
+        if (ex && !(ex.buttons || []).some(x => x.action === 'back'))
+          ex.buttons.push({ id: 'back-' + ex.id, kind: 'custom', text: '← REGRESAR', x: 0.5, y: 0.9, action: 'back' });
       }
       sel = b;
       paint();
@@ -243,13 +356,10 @@ function menuEditor(volver) {
       menuSave();
     });
     btn(tools, '📄 Restaurar plantilla principal', () => {
-      if (!confirm('¿Volver a Story / Freeplay / Upgrade / Credits?')) return;
       data.pages = menuDefault().pages;
       pageId = 'main';
       sel = null;
-      refreshPageSel();
-      paint();
-      editPanel();
+      redraw();
       menuSave();
     });
     btn(tools, '🧩 Nuevo apartado extra', () => {
@@ -260,111 +370,130 @@ function menuEditor(volver) {
         id,
         name,
         buttons: [
-          { id: 't-' + id, text: name.toUpperCase(), x: 0.5, y: 0.2, action: 'none' },
-          { id: 'back-' + id, text: '← REGRESAR', x: 0.5, y: 0.9, action: 'back' }
+          { id: 'title-' + id, kind: 'text', text: name, x: 0.5, y: 0.15, action: 'text' },
+          { id: 'back-' + id, kind: 'custom', text: '← REGRESAR', x: 0.5, y: 0.9, action: 'back' }
         ],
         songs: []
       });
       pageId = 'extra:' + id;
       sel = null;
-      refreshPageSel();
-      paint();
-      editPanel();
+      redraw();
       menuSave();
     });
     if ((data.extras || []).length) {
       btn(tools, '🗑 Borrar apartado extra actual', () => {
-        if (!pageId.startsWith('extra:')) return say('Selecciona un apartado extra');
-        const id = pageId.slice(6);
-        data.extras = data.extras.filter(e => e.id !== id);
+        if (!pageId.startsWith('extra:')) return say('Elige un apartado extra');
+        data.extras = data.extras.filter(e => e.id !== pageId.slice(6));
         pageId = 'main';
         sel = null;
-        refreshPageSel();
-        paint();
-        editPanel();
+        redraw();
         menuSave();
       });
     }
 
-    el(box, 'div', 'Punto arriba/abajo: en el juego podrás deslizar entre botones. Botón opcional ↑↓ para cambiar selección si no hay gesto.');
-
-    const navBtn = sel_(box, '¿Agregar botones ↑↓ de selección?', [['0', 'No'], ['1', 'Sí']], data.navArrows ? '1' : '0');
+    const navBtn = sel_(box, 'Botones ↑↓ de selección (opcional)', [['0', 'No'], ['1', 'Sí']], data.navArrows ? '1' : '0');
     navBtn.onchange = () => { data.navArrows = navBtn.value === '1'; menuSave(); };
 
+    const redraw = () => {
+      refreshPageSel();
+      applySize();
+      paint();
+      editPanel();
+    };
+
+    setOrientBtn();
     refreshPageSel();
-    const redraw = () => { refreshPageSel(); paint(); editPanel(); };
     paint();
     editPanel();
 
     btn(box, '💾 Guardar y volver', () => {
       menuSave();
+      say('Menú guardado');
       (volver || styleMenu)();
     }, 'main');
-    btn(box, 'Cerrar', close);
+    btn(box, 'Cerrar', () => {
+      landscape = false;
+      close();
+    });
   });
 }
 
-/* Script Haxe: menú personalizado en el juego exportado */
+/* Export: JSON + script que REUBICA botones nativos por acción (sin cambiar skin) */
 function menuExportScript() {
   const data = menuData();
   if (!data || !data.pages) return null;
-  const json = JSON.stringify(data);
-  const safe = json.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const main = (data.pages.find(p => p.id === 'main') || data.pages[0]).buttons || [];
+  const natives = main.filter(b => b.kind === 'native' || NATIVE_ACTIONS.has(b.action));
+  const positions = {};
+  for (const b of natives) positions[b.action] = { x: +b.x || 0.5, y: +b.y || 0.5 };
+  /* posiciones fijas en el script (sin parsear JSON en runtime) */
+  const posLines = Object.entries(positions).map(([a, p]) =>
+    `    if (act == "${a}") { nx = w * ${p.x}; ny = h * ${p.y}; }`
+  ).join('\n');
+
   return `import funkin.modding.module.Module;
-import funkin.play.PlayState;
 import flixel.FlxG;
 import flixel.text.FlxText;
-import flixel.util.FlxColor;
-import openfl.events.MouseEvent;
 
 /**
- * Menú principal personalizado (ModLab).
- * Lee la plantilla exportada y reubica/crea botones de texto.
- * Al entrar a un apartado extra, oculta el menú anterior (ahorro de RAM).
+ * ModLab: reubica botones nativos del menú sin cambiar su skin.
  */
 class ModLabMainMenu extends Module {
-  static var layoutJson:String = "${safe}";
-  var root:Dynamic = null;
-  var pageId:String = "main";
-  var labels:Array<FlxText> = [];
-  var hitboxes:Array<Dynamic> = [];
-
-  function new() { super("modlab-main-menu"); }
+  function new() {
+    super("modlab-main-menu");
+  }
 
   override function onCreate(event) {
     super.onCreate(event);
-    /* Solo en menú principal del juego */
     try {
       var st = Type.getClassName(Type.getClass(FlxG.state));
       if (st == null || st.indexOf("MainMenu") < 0) return;
     } catch (e:Dynamic) { return; }
+    try { applyNativePositions(); } catch (e:Dynamic) {}
+  }
+
+  override function onUpdate(event) {
+    super.onUpdate(event);
     try {
-      buildPage("main");
+      var st = Type.getClassName(Type.getClass(FlxG.state));
+      if (st != null && st.indexOf("MainMenu") >= 0) applyNativePositions();
     } catch (e:Dynamic) {}
   }
 
-  function clearUi() {
-    for (t in labels) {
-      try { if (t != null) t.destroy(); } catch (e:Dynamic) {}
-    }
-    labels = [];
-    hitboxes = [];
-  }
-
-  function buildPage(pid:String) {
-    clearUi();
-    pageId = pid;
-    /* Pantalla base */
-    var cx = FlxG.width / 2;
-    /* parse simple: botones de main o extra */
-    /* Nota: el JSON completo está en layoutJson; aquí se interpretan acciones conocidas */
-  }
-
-  function openBlack() {
+  function applyNativePositions() {
+    var w:Float = FlxG.width;
+    var h:Float = FlxG.height;
     try {
-      var t = new FlxText(0, FlxG.height / 2 - 20, FlxG.width, "No hay nada aún");
-      t.setFormat(null, 28, FlxColor.WHITE, "center");
-      FlxG.state.add(t);
+      var state:Dynamic = FlxG.state;
+      var members:Dynamic = null;
+      try { members = state.members; } catch (e1:Dynamic) {}
+      if (members == null) return;
+      for (m in members) {
+        if (m == null) continue;
+        var txt:String = null;
+        try {
+          if (Std.isOfType(m, FlxText)) txt = (cast m:FlxText).text;
+        } catch (e2:Dynamic) {}
+        if (txt == null) continue;
+        var low = txt.toLowerCase();
+        var act:String = null;
+        if (low.indexOf("story") >= 0) act = "story";
+        else if (low.indexOf("free") >= 0) act = "freeplay";
+        else if (low.indexOf("upgrade") >= 0) act = "upgrade";
+        else if (low.indexOf("credit") >= 0) act = "credits";
+        else if (low.indexOf("option") >= 0) act = "options";
+        if (act == null) continue;
+        var nx:Float = w * 0.5;
+        var ny:Float = h * 0.5;
+${posLines}
+        try {
+          var mw:Float = 0;
+          var mh:Float = 0;
+          try { mw = m.width; mh = m.height; } catch (e3:Dynamic) {}
+          m.x = nx - mw / 2;
+          m.y = ny - mh / 2;
+        } catch (e4:Dynamic) {}
+      }
     } catch (e:Dynamic) {}
   }
 }
@@ -374,7 +503,6 @@ class ModLabMainMenu extends Module {
 async function menuExport(add) {
   const data = menuData();
   if (!data) return;
-  /* Siempre exportar layout JSON para el script */
   add('data/modlab/main-menu.json', enc(JSON.stringify(data, null, 2)));
   const code = menuExportScript();
   if (code) add('scripts/modlab-main-menu.hxc', enc(code));

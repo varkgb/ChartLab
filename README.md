@@ -25,7 +25,7 @@ Hecho para teléfonos Android.
 4. En Configuración del proyecto → Tus apps, registra una app web y copia los valores de `firebaseConfig`.
 5. Pégalos en `js/ui/firebase-config.js`.
 
-Máximo 20 MB por mod.
+Máximo 100 MB por mod. El plan gratis guarda 1 GB en total. Si cambias el límite, vuelve a publicar `firestore.rules`.
 
 ## Convertir a APK
 

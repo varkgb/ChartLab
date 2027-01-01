@@ -26,6 +26,7 @@ function archivosCancion() {
       capa: e.z    
 }));
   const fuera = new Set();
+  let durInst = 0, ultima = 0;
   const files = [['manifest.json', enc({ version: '1.0.0', songId: id, generatedBy: by })]];
   const
     version = ({ vari, difs, player, girl, sufAudio, tempo, extra }) => {
@@ -68,6 +69,8 @@ function archivosCancion() {
       const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).filter(o => {
         if (o.t < fin) return true;
         fuera.add(o);
+        durInst = dur;
+        ultima = Math.max(ultima, o.t / 1000);
         return false;
       }).map(o => {
         if (!o.hoja) return o;
@@ -102,7 +105,8 @@ function archivosCancion() {
     main.playData.songVariations.push('pico')
   }
   for (const f of files) if (f[0].includes('-metadata')) f[1] = enc(f[1]);
-  if (fuera.size) alert(`⚠ ${fuera.size} notas de «${name}» quedan después del final del Inst y no se exportaron. Siguen guardadas en tu chart. Si las quieres, carga un Inst completo.`);
+  const reloj = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  if (fuera.size) alert(`⚠ Aviso (se sigue exportando): en «${name}» el Inst dura ${reloj(durInst)} y hay notas hasta ${reloj(ultima)}. Las ${fuera.size} notas que pasan del final no van en el mod, pero siguen guardadas en tu chart. Si las quieres, carga el Inst completo en 🎵 Audio.`);
   return { id, files }
 }
 

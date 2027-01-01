@@ -220,7 +220,8 @@ document.querySelectorAll('input[type=file]').forEach(i => {
 /* La configuración está en js/ui/firebase-config.js. El ZIP se guarda en trozos dentro de Firestore
    (mods/{id}/partes/{n}) porque Firebase Storage pide plan de pago con tarjeta. */
 const TROZO = 900000; /* cada documento de Firestore admite menos de 1 MB */
-const MAX_MOD = 20 * 1024 * 1024;
+const MAX_MOD = 100 * 1024 * 1024; /* si lo cambias, cambia también firestore.rules */
+const ESPERA = 120000; /* máximo por trozo antes de darlo por fallido */
 
 let fbApp = null, fbDb = null;
 
@@ -244,18 +245,69 @@ async function initFirebase() {
   }
 }
 
+/* La subida usa la API REST: el SDK, si no logra conectar, se queda esperando sin avisar nunca */
+const aBase64 = u8 => {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  return btoa(s);
+};
+
+function motivoFirebase(estado, detalle) {
+  const por = estado === 404 ? 'No encontré la base de datos. Crea Firestore en la consola de Firebase.'
+    : estado === 403 ? 'Firebase rechazó la subida. Publica las reglas nuevas de firestore.rules en la consola.'
+    : estado === 429 ? 'Se acabó la cuota gratis de Firebase (espacio o subidas de hoy).'
+    : 'Firebase respondió con error ' + estado + '.';
+  return por + (detalle ? ' (' + detalle + ')' : '');
+}
+
+async function crearDoc(coleccion, id, fields, cancelar) {
+  const url = 'https://firestore.googleapis.com/v1/projects/' + firebaseConfig.projectId +
+    '/databases/(default)/documents/' + coleccion + '?documentId=' + id + '&key=' + firebaseConfig.apiKey;
+  const body = JSON.stringify({ fields });
+  for (let intento = 1; ; intento++) {
+    if (cancelar.aborted) throw Error('Subida cancelada.');
+    const corte = new AbortController(), parar = () => corte.abort();
+    const reloj = setTimeout(parar, ESPERA);
+    cancelar.addEventListener('abort', parar);
+    let r = null, detalle = '';
+    try {
+      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: corte.signal });
+      if (!r.ok) detalle = (await r.json().catch(() => null))?.error?.message || '';
+    } catch (e) {
+      r = null;
+    } finally {
+      clearTimeout(reloj);
+      cancelar.removeEventListener('abort', parar);
+    }
+    if (cancelar.aborted) throw Error('Subida cancelada.');
+    /* 409 al reintentar: el intento anterior sí llegó */
+    if (r && (r.ok || (r.status === 409 && intento > 1))) return;
+    if (r && r.status < 500) throw Error(motivoFirebase(r.status, detalle));
+    if (intento >= 3) throw Error(r ? motivoFirebase(r.status, detalle)
+      : 'No hubo respuesta de Firebase. Revisa tu internet y, si tienes VPN, apágala.');
+    await new Promise(ok => setTimeout(ok, 2000 * intento));
+  }
+}
+
 /** Empaqueta el mod actual (o uno de la biblioteca) en un .zip ligero y lo sube */
 async function subirAGlobal(libId) {
-  if (!(await initFirebase())) return;
-  const { collection, doc, setDoc, Bytes } = window._fb;
+  if (typeof firebaseConfig === 'undefined' || !firebaseConfig.apiKey || firebaseConfig.apiKey === 'TU_API_KEY') {
+    return alert('Configura firebaseConfig en js/ui/firebase-config.js con los datos de tu proyecto Firebase.');
+  }
   let nombre = (typeof mod !== 'undefined' && mod.folder) ? mod.folder : 'ModLab-mod';
   let autor = prompt('Tu nombre o nick (autor):', localStorage.getItem('ml-autor') || '') || 'Anónimo';
   try { localStorage.setItem('ml-autor', autor) } catch (e) {}
   let titulo = prompt('Título del mod en Modo Global:', nombre);
   if (!titulo) return;
 
-  const msg = el(document.body, 'div', 'Preparando y subiendo…');
-  msg.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000c;display:grid;place-content:center;color:#fff;font:20px system-ui';
+  const msg = el(document.body, 'div', null);
+  msg.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000e;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;color:#fff;font:20px system-ui';
+  const texto = el(msg, 'div', 'Preparando y subiendo…');
+  const control = new AbortController();
+  const salir = btn(msg, 'Cancelar', () => {
+    if (control.signal.aborted || salir.textContent === 'Cerrar') return msg.remove();
+    control.abort();
+  });
   try {
     let blob;
     if (libId) {
@@ -286,22 +338,29 @@ async function subirAGlobal(libId) {
       if (!capturado) throw Error('No se pudo generar el ZIP del mod actual. Guarda o crea contenido primero.');
       blob = capturado;
     }
-    if (blob.size > MAX_MOD) throw Error('El mod pesa ' + (blob.size / 1048576).toFixed(1) + ' MB y el máximo es 20 MB.');
-    const ficha = doc(collection(fbDb, 'mods'));
+    if (blob.size > MAX_MOD) throw Error('El mod pesa ' + (blob.size / 1048576).toFixed(1) + ' MB y el máximo es ' + MAX_MOD / 1048576 + ' MB.');
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const datos = new Uint8Array(await blob.arrayBuffer());
     const partes = Math.ceil(datos.length / TROZO);
     for (let n = 0; n < partes; n++) {
-      msg.textContent = 'Subiendo ' + (n + 1) + ' de ' + partes + '…';
-      await setDoc(doc(fbDb, 'mods', ficha.id, 'partes', String(n)), { d: Bytes.fromUint8Array(datos.subarray(n * TROZO, (n + 1) * TROZO)) });
+      texto.textContent = 'Subiendo ' + (n + 1) + ' de ' + partes + '… (' + Math.round(n / partes * 100) + '%)';
+      await crearDoc('mods/' + id + '/partes', n, { d: { bytesValue: aBase64(datos.subarray(n * TROZO, (n + 1) * TROZO)) } }, control.signal);
     }
     /* la ficha va al final: así la lista nunca muestra mods a medias */
-    await setDoc(ficha, { title: titulo.slice(0, 80), author: autor.slice(0, 40), created: Date.now(), size: blob.size, partes });
-    msg.textContent = '✅ Subido a Modo Global';
+    await crearDoc('mods', id, {
+      title: { stringValue: titulo.slice(0, 80) },
+      author: { stringValue: autor.slice(0, 40) },
+      created: { integerValue: String(Date.now()) },
+      size: { integerValue: String(blob.size) },
+      partes: { integerValue: String(partes) }
+    }, control.signal);
+    texto.textContent = '✅ Subido a Modo Global';
+    salir.remove();
     setTimeout(() => msg.remove(), 1800);
   } catch (e) {
     console.error(e);
-    msg.textContent = 'Error al subir: ' + e.message;
-    setTimeout(() => msg.remove(), 3500);
+    texto.textContent = 'Error al subir: ' + e.message;
+    salir.textContent = 'Cerrar'; /* se queda en pantalla para poder leerlo */
   }
 }
 

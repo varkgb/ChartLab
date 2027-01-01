@@ -250,6 +250,7 @@
 
   /* ---------- revisión antes de exportar ---------- */
   const exportar = saveZip;
+  window.exportarZip = exportar; /* exporta sin abrir menús (lo usa el Modo Global) */
   async function revision(seguir) {
     stop();
     save();

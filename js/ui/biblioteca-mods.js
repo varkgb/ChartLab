@@ -216,34 +216,26 @@ document.querySelectorAll('input[type=file]').forEach(i => {
   document.getElementById('mod').after(b)
 }
 
-/* ========== Modo Global Gratis (Firebase Firestore + Storage, SDK modular v9) ========== */
-/* Pega tu firebaseConfig abajo. Sin él, las funciones avisan y no rompen la app. */
-const firebaseConfig = {
-  // PEGA AQUÍ TU firebaseConfig
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.appspot.com",
-  messagingSenderId: "TU_SENDER_ID",
-  appId: "TU_APP_ID"
-};
+/* ========== Modo Global Gratis (solo Firestore, SDK modular v9) ========== */
+/* La configuración está en js/ui/firebase-config.js. El ZIP se guarda en trozos dentro de Firestore
+   (mods/{id}/partes/{n}) porque Firebase Storage pide plan de pago con tarjeta. */
+const TROZO = 900000; /* cada documento de Firestore admite menos de 1 MB */
+const MAX_MOD = 20 * 1024 * 1024;
 
-let fbApp = null, fbDb = null, fbStorage = null;
+let fbApp = null, fbDb = null;
 
 async function initFirebase() {
   if (fbApp) return true;
-  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'TU_API_KEY') {
-    alert('Configura firebaseConfig en js/ui/biblioteca-mods.js con los datos de tu proyecto Firebase.');
+  if (typeof firebaseConfig === 'undefined' || !firebaseConfig.apiKey || firebaseConfig.apiKey === 'TU_API_KEY') {
+    alert('Configura firebaseConfig en js/ui/firebase-config.js con los datos de tu proyecto Firebase.');
     return false;
   }
   try {
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js');
-    const { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js');
-    const { getStorage, ref, uploadBytes, getDownloadURL } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js');
+    const { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, Bytes } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js');
     fbApp = initializeApp(firebaseConfig);
     fbDb = getFirestore(fbApp);
-    fbStorage = getStorage(fbApp);
-    window._fb = { collection, addDoc, getDocs, query, orderBy, limit, ref, uploadBytes, getDownloadURL };
+    window._fb = { collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, Bytes };
     return true;
   } catch (e) {
     console.error(e);
@@ -255,14 +247,14 @@ async function initFirebase() {
 /** Empaqueta el mod actual (o uno de la biblioteca) en un .zip ligero y lo sube */
 async function subirAGlobal(libId) {
   if (!(await initFirebase())) return;
-  const { ref, uploadBytes, getDownloadURL, collection, addDoc } = window._fb;
+  const { collection, doc, setDoc, Bytes } = window._fb;
   let nombre = (typeof mod !== 'undefined' && mod.folder) ? mod.folder : 'ModLab-mod';
   let autor = prompt('Tu nombre o nick (autor):', localStorage.getItem('ml-autor') || '') || 'Anónimo';
   try { localStorage.setItem('ml-autor', autor) } catch (e) {}
   let titulo = prompt('Título del mod en Modo Global:', nombre);
   if (!titulo) return;
 
-  const msg = el(document.body, 'div', 'Preparando y subiendo…', 'modal');
+  const msg = el(document.body, 'div', 'Preparando y subiendo…');
   msg.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000c;display:grid;place-content:center;color:#fff;font:20px system-ui';
   try {
     let blob;
@@ -278,7 +270,7 @@ async function subirAGlobal(libId) {
       nombre = d.name || nombre;
     } else {
       // Empaqueta el mod actual: intercepta give() temporalmente para obtener el blob
-      if (typeof saveZip !== 'function') throw Error('No hay mod activo para empaquetar.');
+      if (typeof exportarZip !== 'function') throw Error('No hay mod activo para empaquetar.');
       let capturado = null;
       const giveOrig = window.give;
       window.give = async (data, name, note) => {
@@ -286,25 +278,24 @@ async function subirAGlobal(libId) {
         return capturado;
       };
       try {
-        await saveZip();
+        await exportarZip();
       } finally {
         window.give = giveOrig;
+        if (capturado) closeModal(); /* quita el aviso «Mod guardado» */
       }
       if (!capturado) throw Error('No se pudo generar el ZIP del mod actual. Guarda o crea contenido primero.');
       blob = capturado;
     }
-    const id = 'g' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const storageRef = ref(fbStorage, 'mods/' + id + '.zip');
-    await uploadBytes(storageRef, blob, { contentType: 'application/zip' });
-    const url = await getDownloadURL(storageRef);
-    await addDoc(collection(fbDb, 'mods'), {
-      title: titulo,
-      author: autor,
-      url,
-      storagePath: 'mods/' + id + '.zip',
-      created: Date.now(),
-      size: blob.size
-    });
+    if (blob.size > MAX_MOD) throw Error('El mod pesa ' + (blob.size / 1048576).toFixed(1) + ' MB y el máximo es 20 MB.');
+    const ficha = doc(collection(fbDb, 'mods'));
+    const datos = new Uint8Array(await blob.arrayBuffer());
+    const partes = Math.ceil(datos.length / TROZO);
+    for (let n = 0; n < partes; n++) {
+      msg.textContent = 'Subiendo ' + (n + 1) + ' de ' + partes + '…';
+      await setDoc(doc(fbDb, 'mods', ficha.id, 'partes', String(n)), { d: Bytes.fromUint8Array(datos.subarray(n * TROZO, (n + 1) * TROZO)) });
+    }
+    /* la ficha va al final: así la lista nunca muestra mods a medias */
+    await setDoc(ficha, { title: titulo.slice(0, 80), author: autor.slice(0, 40), created: Date.now(), size: blob.size, partes });
     msg.textContent = '✅ Subido a Modo Global';
     setTimeout(() => msg.remove(), 1800);
   } catch (e) {
@@ -317,7 +308,7 @@ async function subirAGlobal(libId) {
 /** Lista los mods de la comunidad y permite Descargar y Jugar */
 async function globalMenu() {
   if (!(await initFirebase())) return;
-  const { collection, getDocs, query, orderBy, limit } = window._fb;
+  const { collection, doc, getDoc, getDocs, query, orderBy, limit } = window._fb;
   ventana('🌐 Modo Global', async (box, cerrar) => {
     el(box, 'div', 'Mods subidos por la comunidad. Toca “Descargar y Jugar” para instalarlos en tu biblioteca local.');
     const listaEl = el(box, 'div');
@@ -330,8 +321,8 @@ async function globalMenu() {
         el(listaEl, 'div', 'Todavía no hay mods públicos. Sé el primero en subir uno.');
         return;
       }
-      snap.forEach(doc => {
-        const d = doc.data();
+      snap.forEach(ficha => {
+        const d = ficha.data();
         const fila = el(listaEl, 'div');
         fila.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--ac);border-radius:10px;margin:8px 0';
         el(fila, 'b', d.title || 'Sin título');
@@ -340,9 +331,14 @@ async function globalMenu() {
           b.disabled = true;
           b.textContent = 'Descargando…';
           try {
-            const res = await fetch(d.url);
-            if (!res.ok) throw Error('HTTP ' + res.status);
-            const blob = await res.blob();
+            const trozos = [];
+            for (let n = 0; n < d.partes; n++) {
+              b.textContent = 'Descargando ' + (n + 1) + ' de ' + d.partes + '…';
+              const parte = await getDoc(doc(fbDb, 'mods', ficha.id, 'partes', String(n)));
+              if (!parte.exists()) throw Error('Al mod le faltan partes.');
+              trozos.push(parte.data().d.toUint8Array());
+            }
+            const blob = new Blob(trozos);
             const z = await leerZip(blob);
             const files = {};
             for (const r in z) if (!r.endsWith('/')) files[r] = new Blob([await z[r]()]);

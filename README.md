@@ -13,17 +13,19 @@
 - Exportar tu mod para Polymod
 - Usar el metrónomo y revisar errores del chart
 - **Interfaz estilo FNF**: fondo de tablero animado en diagonal y botones con efecto de aplastamiento (squash) optimizados para pulgar en horizontal
-- **Modo Global Gratis (Firebase)**: subir mods de la comunidad a Firestore + Storage y descargarlos/instalarlos en la biblioteca local
+- **Modo Global Gratis (Firebase)**: subir mods de la comunidad a Firestore y descargarlos/instalarlos en la biblioteca local
 
 Hecho para teléfonos Android.
 
-## Configurar Modo Global (Firebase)
+## Configurar Modo Global (Firebase, plan gratis sin tarjeta)
 
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/).
-2. Activa **Firestore** y **Storage**.
-3. En Firestore crea la colección `mods` (las reglas de lectura pueden ser públicas para listar; la escritura según tu preferencia).
-4. En Storage permite lectura pública de la carpeta `mods/` (o ajusta las reglas).
-5. Copia el objeto `firebaseConfig` de la consola web y pégalo en `js/ui/biblioteca-mods.js` (sustituye los valores `TU_…`).
+2. Crea la base de datos **Firestore** (no hace falta Storage).
+3. En Firestore → Reglas, pega el contenido de `firestore.rules` y publica.
+4. En Configuración del proyecto → Tus apps, registra una app web y copia los valores de `firebaseConfig`.
+5. Pégalos en `js/ui/firebase-config.js`.
+
+Máximo 20 MB por mod.
 
 ## Convertir a APK
 

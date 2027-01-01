@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cualquiera puede ver y subir; nadie puede editar ni borrar desde la app.
+    match /mods/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['title', 'author', 'created', 'size', 'partes'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.author is string && request.resource.data.author.size() <= 40
+        && request.resource.data.size <= 20971520
+        && request.resource.data.partes <= 24;
+      match /partes/{n} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['d'])
+          && request.resource.data.d is bytes && request.resource.data.d.size() <= 900000;
+      }
+    }
+  }
+}

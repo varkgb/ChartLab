@@ -1,10 +1,9 @@
-/* Pega aquí los valores de tu proyecto Firebase (solo lo que va entre llaves, sin líneas "import").
-   Guía en README.md */
+/* Configuración web de Firebase del proyecto modlab-5e99f */
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.firebasestorage.app",
-  messagingSenderId: "TU_SENDER_ID",
-  appId: "TU_APP_ID"
+  apiKey: "AIzaSyDJJQdXn7v8D91W1yIfZkc2yg4mM101PmM",
+  authDomain: "modlab-5e99f.firebaseapp.com",
+  projectId: "modlab-5e99f",
+  storageBucket: "modlab-5e99f.firebasestorage.app",
+  messagingSenderId: "981341496555",
+  appId: "1:981341496555:web:71adecc2d13dec57bacaae"
 };

@@ -532,21 +532,23 @@ async function vistaBarra(box, e, kind) {
   });
   pintar()
 }
-/* vista de Freeplay con el tamaño y la posición guardados */
+/* vista de Freeplay: solo si el usuario importó uno (nunca el de la barra de vida) */
 async function vistaFree(box, e) {
-  el(box, 'div', e.freeAnim ? 'Freeplay: animado' : e.free ? 'Freeplay' : 'Freeplay: automático');
-  if (!e.freeAnim && !e.free && !e.icon) return;
+  if (!e.freeAnim && !e.free) {
+    el(box, 'div', 'Freeplay: sin icono propio (impórtalo abajo)');
+    return;
+  }
+  el(box, 'div', e.freeAnim ? 'Freeplay: animado' : 'Freeplay: imagen');
   const cn = el(box, 'canvas'), c = cn.getContext('2d'), a = { s: 1, x: 0, y: 0, ...e.freeAdj };
-  /* sin recodificar el PNG: se decodifica y se dibuja directo */
-  let im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : e.free || e.icon);
+  let im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : e.free);
   if (!e.freeAnim) {
-    const S = 32 * a.s, m = (Math.max(32, S) - S) / 2, w = !e.free && im.width >= im.height * 1.5 ? im.width / 2 : im.width, t = S / Math.max(w, im.height);
+    const S = 32 * a.s, m = (Math.max(32, S) - S) / 2, w = im.width, t = S / Math.max(w, im.height);
     cn.width = 2 * (Math.max(32, S) + Math.max(0, a.x));
     cn.height = 2 * (Math.max(32, S) + Math.max(0, a.y));
     cn.style.cssText = `width:${cn.width}px;max-width:100%;height:auto;min-height:0;flex:none;align-self:flex-start;background:#8884`;
     c.imageSmoothingEnabled = false;
     c.drawImage(im, 0, 0, w, im.height, 2 * (a.x + m) + (S - w * t), 2 * (a.y + m) + (S - im.height * t), 2 * w * t, 2 * im.height * t);
-    return im.close()
+    return im.close();
   }
   const f = e.freeAnim && parseAtlas(e.freeAnim.xml)[0];
   const [x, y, w, h] = f ? [f.x, f.y, f.w, f.h] : [0, 0, im.width, im.height], z = f ? 2 * a.s : 2;
@@ -573,15 +575,21 @@ function iconMenu() {
       vistaFree(box, e);
       fileIn(box, (e.free ? '✅ ' : '') + 'Icono de Freeplay (una sola imagen)', async f => {
         e.free = await asImage(f);
+        delete e.freeAnim;
         await saveScene();
-        iconMenu()
-});
+        iconMenu();
+      });
+      if (e.free) btn(box, 'Quitar icono Freeplay (imagen)', async () => {
+        delete e.free;
+        await saveScene();
+        iconMenu();
+      });
       btn(box, (e.freeAnim ? '✅ ' : '') + '🎞 Icono de Freeplay animado (GIF o XML)', () => freeIconMenu(k, iconMenu));
-      btn(box, '🔍 Tamaño en Freeplay', () => freeSize(k, iconMenu))
+      btn(box, '🔍 Tamaño en Freeplay', () => freeSize(k, iconMenu));
     }
-    el(box, 'div', 'En Freeplay sale el del enemigo. Si no pones uno, se hace con el de la barra de vida.');
-    btn(box, '✔ Listo', styleMenu, 'main')
-  })
+    el(box, 'div', 'En Freeplay sale el del enemigo. Solo si importas un icono de Freeplay; el de la barra de vida ya no se usa solo.');
+    btn(box, '✔ Listo', styleMenu, 'main');
+  });
 }
 
 const
@@ -615,6 +623,7 @@ function styleMenu() {
     btn(box, '🎯 Texturas de flechas', () => importArrows(styleMenu));
     btn(box, '💥 Insta kill y notas de daño', () => specialMenu());
     el(box, 'h3', '🖼 Menús e imagen');
+    btn(box, '📋 Menú principal (reordenar / extra)', () => typeof menuEditor === 'function' ? menuEditor(styleMenu) : say('Reinicia ModLab para cargar el editor de menú'));
     btn(box, '❤ Iconos (vida y Freeplay)', iconMenu);
     btn(box, '🔤 Letras y números (sick, good…)', lettersMenu);
     btn(box, '🔊 Sonidos del menú', () => sndMenu(['scroll', 'ok'], styleMenu));

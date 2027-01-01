@@ -56,6 +56,7 @@
       usar(g, $('week'));
       btn(g, '⭐ Dificultades y estrellas', () => difsMenu(null, herramientas));
       usar(g, $('style'));
+      btn(g, '📋 Menú principal del juego', () => typeof menuEditor === 'function' ? menuEditor(herramientas) : say('Carga menu-editor'));
       btn(g, '🧩 Mis scripts', () => scriptsMenu());
       usar(g, $('del'));
       g = grupo(box, 'Importar');

@@ -277,6 +277,33 @@ function carrilesMenu(act) {
   }, { replace: act !== undefined })
 }
 
+
+/* Oculta notas del enemigo en el juego (móvil: no tapan al jugador) */
+function ocultarNotasEnemigoScript(id) {
+  const cls = 'OcultarEnemigo' + String(id).replace(/[^a-zA-Z0-9]/g, '');
+  return `import funkin.modding.module.Module;
+import funkin.play.PlayState;
+
+class ${cls} extends Module {
+  function new() { super("${id}-ocultar-enemigo"); }
+  override function onUpdate(event) {
+    super.onUpdate(event);
+    var game = PlayState.instance;
+    if (game == null || game.currentSong == null || game.currentSong.id != "${id}") return;
+    var rival = game.opponentStrumline;
+    if (rival == null) return;
+    try {
+      if (rival.notes != null && rival.notes.members != null) {
+        for (n in rival.notes.members) {
+          if (n != null) { n.visible = false; n.alpha = 0; }
+        }
+      }
+    } catch (e:Dynamic) {}
+  }
+}
+`;
+}
+
 /* botón visible en la pantalla principal */
 addEventListener('load', () => {
   const b = document.createElement('button');
@@ -338,22 +365,34 @@ class ${cls} extends Module {
       linea = new Strumline(estilo, false, rival.scrollSpeed);
       linea.scale.set(rival.scale.x, rival.scale.y);
       linea.updateHitbox();
-      var ancho:Float = rival.width > 0 ? rival.width : 448;
-      if (game.playerStrumline != null && game.playerStrumline.y > FlxG.height / 2) {
-        linea.x = FlxG.width - rival.x - ancho;
-        linea.y = rival.y;
-      } else {
-        linea.x = (FlxG.width - ancho) / 2;
-        if (rival.y > FlxG.height / 2)
-          linea.y = rival.y - rival.height - 20;
-        else
-          linea.y = rival.y + rival.height + 20;
-      }
+      /* Misma zona que las flechas del enemigo (arriba-izquierda en móvil) */
+      linea.x = rival.x;
+      linea.y = rival.y;
       linea.cameras = [game.camHUD];
       linea.zIndex = rival.zIndex;
+      /* Invisibles: no tapan el gameplay del jugador */
+      linea.visible = false;
+      linea.alpha = 0;
       game.add(linea);
       cargar = true;
     }
+    /* También ocultar las del enemigo (notas + receptores) */
+    try {
+      rival.visible = true;
+      rival.alpha = 1;
+      if (rival.notes != null && rival.notes.members != null) {
+        for (rn in rival.notes.members) {
+          if (rn != null) { rn.visible = false; rn.alpha = 0; }
+        }
+      }
+      /* receptores del rival: transparentes pero siguen “tocando” */
+      try {
+        for (i in 0...4) {
+          var r = rival.getByIndex != null ? rival.getByIndex(i) : null;
+          if (r != null) { r.alpha = 0.15; }
+        }
+      } catch (eHide:Dynamic) {}
+    } catch (eR:Dynamic) {}
     if (cargar) {
       linea.clean();
       linea.applyNoteData(notas);
@@ -362,6 +401,8 @@ class ${cls} extends Module {
     if (linea.notes == null || linea.notes.members == null) return;
     for (note in linea.notes.members) {
       if (note == null || !note.alive || note.hasBeenHit) continue;
+      note.visible = false;
+      note.alpha = 0;
       if (Conductor.instance == null || Conductor.instance.songPosition < note.strumTime) continue;
       var dir:Int = 0;
       try { dir = note.noteData.data % 4; } catch (e:Dynamic) { dir = 0; }

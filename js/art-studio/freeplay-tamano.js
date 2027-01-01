@@ -29,11 +29,11 @@ async function escalarFree(e) {
 function freeSize(k, volver) {
   const e = ent(k);
   full('Tamaño en Freeplay', box => {
-    if (!e.free && !e.icon && !e.freeAnim) {
-      el(box, 'div', 'Primero pon un icono.');
+    if (!e.free && !e.freeAnim) {
+      el(box, 'div', 'Primero importa un icono de Freeplay (no se usa el de la barra de vida).');
       btn(box, 'Volver', volver, 'main');
-      return    
-}
+      return;
+    }
     const a = { s: 1, x: 0, y: 0, ...e.freeAdj }, cn = el(box, 'canvas'), c = cn.getContext('2d');
     cn.width = 320;
     cn.height = 130;
@@ -73,7 +73,7 @@ function freeSize(k, volver) {
       c.fillText(String(songName() || e.name || '').slice(0, 16), 100, 72, 180);
     };
     (async () => {
-      im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : new Blob([await square(e.free || e.icon, 128, !e.free)]));
+      im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : new Blob([await square(e.free, 128, false)]));
       pintar()
     })();
     for (const [p, t, min, max, step] of [['s', 'Tamaño', .25, 3, .05], ['x', 'Mover a los lados', -16, 32, 1], ['y', 'Mover arriba/abajo', -16, 32, 1]]) {

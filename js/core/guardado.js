@@ -484,6 +484,8 @@ async function saveZip() {
       const code = eventScript(id);
       if (code) add(`scripts/${id}-eventos.hxc`, enc(code));
       if (DIFS.some(k => notes[k].some(o => o.hoja))) add(`scripts/${id}-tercera.hxc`, enc(terceraScript(id)));
+      if (typeof ocultarNotasEnemigoScript === 'function')
+        add(`scripts/${id}-ocultar-enemigo.hxc`, enc(ocultarNotasEnemigoScript(id)));
       for (const k in KINDS) if (DIFS.some(d => notes[d].some(o => o.k === k))) used.add(k)
     }
     ids.sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
@@ -495,6 +497,7 @@ async function saveZip() {
 });
     const wid = slug(mod.folder) || 'semana';
     if (picoPropios.size) add('_merge/data/players/pico.json', enc([...picoPropios].map(value => ({ op: 'add', path: '/ownedChars/-', value }))));
+    if (typeof menuExport === 'function') await menuExport(add);
     if (mod.icon) add('_polymod_icon.png', await square(mod.icon, 256));
     for (const [k, , ruta] of SONIDOS) {
       const f = await dbGet('snd-' + k);

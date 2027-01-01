@@ -231,6 +231,7 @@ function carrilesMenu(act) {
   const L = scene.carriles || (scene.carriles = []), h = L.find(q => q.id === act) || L[0];
   const susNotas = fn => DIFS.forEach(d => notes[d].forEach(o => o.hoja === h.id && fn(o)));
   modal('Carriles extra', (box, close) => {
+    el(box, 'div', 'Notas de este carril = lado del enemigo. Para que cante el extra: evento «Cambiar quién canta» (enemigo → extra).');
     const tabs = el(box, 'div', null, 'grid');
     for (const q of L) btn(tabs, q.nombre, () => carrilesMenu(q.id), q === h ? 'main' : undefined);
     if (!L.length) btn(tabs, '➕ Nuevo', () => {

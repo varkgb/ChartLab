@@ -403,7 +403,7 @@ class ${cls} extends Module {
 }
 
 function eventScript(sn) {
-  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut' || q.e === 'PropAnim') && q.e !== 'ChVida' && q.e !== 'IntroAnim');
+  const list = events.filter(q => (q.e.startsWith('Ch') || q.e === 'FadeIn' || q.e === 'FadeOut' || q.e === 'PropAnim' || q.e === 'ChVideoBg') && q.e !== 'ChVida' && q.e !== 'IntroAnim');
   if (!list.length) return null;
   const col = h => {
     const s = String(h || '#000000').replace('#', '');
@@ -430,7 +430,16 @@ function eventScript(sn) {
       ChFollow: v => `var p = objeto(game, ${JSON.stringify(v.name)}); if (p != null) { ${v.eje === 'xy' ? 'p.cameras = [game.camHUD]; p.scrollFactor.set(0, 0); if (p.width >= 1200) { p.setGraphicSize(FlxG.width, FlxG.height); p.updateHitbox(); p.setPosition(0, 0); } else { p.x += (FlxG.width - 1280) / 2; p.y += (FlxG.height - 720) / 2 - 230; }' : `p.cameras = [game.camGame]; p.scrollFactor.set(${v.eje === 'x' ? 0 : 1}, ${v.eje === 'y' ? 0 : 1});`} }`,
       ChMove: v => `mover(game, ${JSON.stringify(v.name)}, ${v.x}, ${v.y}, ${v.dur || .01});`,
       ChArrow: v => `flechas(game, ${v.who}, ${v.x}, ${v.y}, ${v.dur || .01});`,
-      ChIntro: v => `intro(${JSON.stringify(v.text)}, ${col(v.color)}, ${col(v.line)}, ${v.size}, ${v.y}, ${v.dur}, "${v.in}", ${v.out || 0});`    
+      ChIntro: v => `intro(${JSON.stringify(v.text)}, ${col(v.color)}, ${col(v.line)}, ${v.size}, ${v.y}, ${v.dur}, "${v.in}", ${v.out || 0});`,
+      ChChangeChar: v => {
+        const quien = JSON.stringify(v.quien || 'dad');
+        const por = JSON.stringify(v.por || '');
+        return `cambiarCanta(game, ${quien}, ${por});`;
+      },
+      ChVideoBg: v => {
+        const on = v.on !== '0' && v.on !== false;
+        return `game._modlabVideoBg = ${on}; videoFondo(game, ${on});`;
+      }
 };
   return `import flixel.FlxG;
 import flixel.text.FlxText;
@@ -468,12 +477,87 @@ class Eventos${sn.replace(/[^a-z0-9]/g, '')} extends Module {
     if (iniciar) for (n in 0...tiempos.length) if (previos[n]) hacer(n, game);
     while (i < tiempos.length && tiempos[i] <= ahora) { if (!previos[i]) hacer(i, game); i++; }
   }
+  override function onNoteHit(event) {
+    super.onNoteHit(event);
+    try {
+      var game = PlayState.instance;
+      if (game == null || game._modlabCanta == null) return;
+      var dir:Int = 0;
+      try { dir = event.note.noteData.data % 4; } catch (e:Dynamic) { dir = 0; }
+      /* solo notas del enemigo (carril rival) */
+      var must = true;
+      try { must = event.note.noteData.getMustHitNote(); } catch (e2:Dynamic) {
+        try { must = event.note.mustPress; } catch (e3:Dynamic) { must = true; }
+      }
+      if (must) return;
+      game._modlabCanta.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][dir], true);
+    } catch (e:Dynamic) {}
+  }
   function hacer(n, game) {
+
     switch (n) {
 ${list.map((q, i) => `      case ${i}: ${q.d ? `if (${JSON.stringify(q.d)}.indexOf(game.currentDifficulty) >= 0) ` : ''}{ ${code[q.e]?.(q.v) || ''} }`).join('\n')}
     }
   }
+  function cambiarCanta(game, quienId, porId) {
+    /* Extra canta en el carril del enemigo: oculta "quien" y el prop "por" recibe las poses */
+    try {
+      var dad = game.currentStage.getDad();
+      var bf = game.currentStage.getBoyfriend();
+      var gf = game.currentStage.getGirlfriend();
+      var orig = null;
+      if (quienId == "dad" || quienId == "opponent") orig = dad;
+      else if (quienId == "bf" || quienId == "boyfriend") orig = bf;
+      else if (quienId == "gf" || quienId == "girlfriend") orig = gf;
+      else orig = game.currentStage.getNamedProp(quienId);
+      var neu = game.currentStage.getNamedProp(porId);
+      if (neu == null && porId != null && porId != "") {
+        try { neu = game.currentStage.getNamedProp(porId); } catch (e:Dynamic) {}
+      }
+      if (orig != null) { orig.visible = false; }
+      if (neu != null) {
+        neu.visible = true;
+        /* colocar al extra en el sitio del enemigo si es swap de dad */
+        if (orig != null) {
+          try { neu.x = orig.x; neu.y = orig.y; } catch (e2:Dynamic) {}
+        }
+        game._modlabCanta = neu;
+      } else {
+        game._modlabCanta = null;
+        if (orig != null) orig.visible = true;
+      }
+    } catch (e:Dynamic) {}
+  }
+  function videoFondo(game, on) {
+    try {
+      if (!on) {
+        if (game._modlabVid != null) {
+          try { game._modlabVid.visible = false; } catch (e:Dynamic) {}
+        }
+        /* mostrar personajes de nuevo */
+        try {
+          var st = game.currentStage;
+          if (st.getDad() != null) st.getDad().visible = true;
+          if (st.getBoyfriend() != null) st.getBoyfriend().visible = true;
+          if (st.getGirlfriend() != null) st.getGirlfriend().visible = true;
+        } catch (e2:Dynamic) {}
+        return;
+      }
+      /* ocultar personajes: solo video + HUD (flechas, barra, iconos) */
+      try {
+        var st2 = game.currentStage;
+        if (st2.getDad() != null) st2.getDad().visible = false;
+        if (st2.getBoyfriend() != null) st2.getBoyfriend().visible = false;
+        if (st2.getGirlfriend() != null) st2.getGirlfriend().visible = false;
+        /* props de escenario */
+        try {
+          for (p in st2.getAllNamedProps()) { if (p != null) p.visible = false; }
+        } catch (e3:Dynamic) {}
+      } catch (e4:Dynamic) {}
+    } catch (e:Dynamic) {}
+  }
   function objeto(game, nombre) {
+
     var p = game.currentStage.getNamedProp(nombre);
     if (p != null) objetos.push([p, p.x, p.y, p.visible]);
     return p;

@@ -623,7 +623,6 @@ function styleMenu() {
     btn(box, '🎯 Texturas de flechas', () => importArrows(styleMenu));
     btn(box, '💥 Insta kill y notas de daño', () => specialMenu());
     el(box, 'h3', '🖼 Menús e imagen');
-    btn(box, '📋 Menú principal (reordenar / extra)', () => typeof menuEditor === 'function' ? menuEditor(styleMenu) : say('Reinicia ModLab para cargar el editor de menú'));
     btn(box, '❤ Iconos (vida y Freeplay)', iconMenu);
     btn(box, '🔤 Letras y números (sick, good…)', lettersMenu);
     btn(box, '🔊 Sonidos del menú', () => sndMenu(['scroll', 'ok'], styleMenu));

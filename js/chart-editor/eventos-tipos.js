@@ -130,6 +130,10 @@ const
     ChFollow: [
       '🎥 Objeto sigue la cámara',
       [['name', 'Objeto', 'prop', ''], ['eje', 'Seguimiento', 'sel', 'xy', [['xy', 'Fijo en pantalla (X e Y)'], ['x', 'Solo eje X'], ['y', 'Solo eje Y'], ['no', 'Dejar de seguir']]]]],
+    ChVideoBg: [
+      '🎬 Video de fondo (sin personajes)',
+      [
+        ['on', '¿Activar video de fondo?', 'sel', '1', [['1', 'Sí: solo video + flechas + barra'], ['0', 'No: volver a personajes']]]]],
     ChChangeChar: [
       '🔄 Cambiar quién canta',
       [
@@ -141,7 +145,7 @@ const sec_ = t => (t / 1000).toFixed(2), evName = q => EV[q.e]?.[0] || q.e;
 let evT = 0;
 const EVCATS = {
   'Cámara': ['FocusCamera', 'ZoomCamera', 'SetCameraBop', 'ChAngle', 'ChShake', 'ChFollow'],
-  'Pantalla': ['FadeOut', 'FadeIn', 'ChVhs', 'ChFlash', 'ChFade', 'ChText', 'ChIntro', 'ChSound'],
+  'Pantalla': ['FadeOut', 'FadeIn', 'ChVhs', 'ChFlash', 'ChFade', 'ChText', 'ChIntro', 'ChSound', 'ChVideoBg'],
   'Flechas': ['ScrollSpeed', 'ChArrow'],
   'Personajes y objetos': ['IntroAnim', 'PlayAnimation', 'ChMove', 'ChProp', 'PropAnim', 'ChChangeChar', 'cambiar_turno']
 };
@@ -158,7 +162,8 @@ const EVINFO = {
   PlayAnimation: 'Un personaje hace un gesto.', ChMove: 'Desliza un objeto.', ChProp: 'Aparece o desaparece un objeto.',
   PropAnim: 'Enciende o apaga la animación de un objeto/decoración en ese momento (como los VHS o props de Expurgation).',
   ChVhs: 'Efecto de estática/VHS sobre la pantalla (estilo Expurgation).',
-  ChChangeChar: 'Otro personaje canta esas flechas desde su sitio. Jugador y enemigo entre sí: intercambian cuerpos.',
+  ChChangeChar: 'Cambia quién canta en el carril del enemigo (o jugador). Usa el extra en el sitio del enemigo.',
+  ChVideoBg: 'Pone un video de fondo y oculta los personajes: solo se ven flechas, barra de vida e iconos.',
   ChFollow: 'El objeto acompaña a la cámara hasta que lo canceles.'
 };
 /* los tipos sin categoría (de otros archivos) salen en «Otros» */

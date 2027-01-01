@@ -53,7 +53,13 @@
     }
   }
   const cerrar = () => m.style.display = 'none';
-  const menu = () => pantalla(t(0), [[t(1), mods], [t(2), cerrar], [t(3), ajustes], [t(4), salir]]);
+  const menu = () => pantalla(t(0), [
+    [t(1), mods],
+    [t(2), cerrar],
+    ['🌐 Modo Global', () => { cerrar(); if (typeof globalMenu === 'function') globalMenu(); else alert('Modo Global no disponible'); }],
+    [t(3), ajustes],
+    [t(4), salir]
+  ]);
   async function mods() {
     const s = await slotInfo();
     pantalla(t(8), [

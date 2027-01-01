@@ -36,3 +36,74 @@ button,label.b{transition:transform .08s,filter .08s}
 :is(button,label.b):active:not(#recp button){transform:scale(.95);filter:brightness(1.2)}
 :root[data-anim=no] *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){:root:not([data-anim=si]) *{animation:none!important;transition:none!important}}
+
+/* --- FNF-style: fondo animado diagonal (tablero) + botones con aplastamiento --- */
+#menu{--tablero-size:48px}
+#menu::before{
+  content:'';
+  position:fixed;inset:-20%;
+  z-index:-1;
+  pointer-events:none;
+  background-image:
+    repeating-linear-gradient(45deg,#0000 0 22px,rgba(255,255,255,.035) 22px 24px),
+    repeating-linear-gradient(-45deg,#0000 0 22px,rgba(0,0,0,.06) 22px 24px);
+  background-size:var(--tablero-size) var(--tablero-size);
+  animation:tablero-diag 18s linear infinite;
+  opacity:.9;
+}
+@keyframes tablero-diag{
+  0%{transform:translate(0,0)}
+  100%{transform:translate(calc(var(--tablero-size) * -1),calc(var(--tablero-size) * -1))}
+}
+:root[data-anim=no] #menu::before{animation:none}
+@media(prefers-reduced-motion:reduce){#menu::before{animation:none}}
+
+/* Botones estilo FNF: aplastamiento (squash) al tocar, optimizados para pulgar en horizontal */
+#menu>button,
+button.fnf-btn,
+.box button.fnf-btn{
+  position:relative;
+  border:3px solid color-mix(in srgb,var(--ac) 70%,#fff);
+  border-radius:10px;
+  box-shadow:0 4px 0 color-mix(in srgb,var(--ac) 40%,#000),0 6px 12px #0004;
+  font-weight:800;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  transition:transform .07s cubic-bezier(.2,.8,.3,1),box-shadow .07s,filter .07s;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  min-height:56px;
+  padding:12px 18px;
+}
+#menu>button:active,
+button.fnf-btn:active,
+.box button.fnf-btn:active{
+  transform:scale(.92) scaleY(.88);
+  box-shadow:0 1px 0 color-mix(in srgb,var(--ac) 40%,#000),0 2px 6px #0003;
+  filter:brightness(1.15);
+}
+/* Soporte para sprites / PNG personalizados vía border-image o fondo */
+button.fnf-sprite,
+#menu>button.fnf-sprite{
+  background-size:100% 100%;
+  background-repeat:no-repeat;
+  background-position:center;
+  border-image-slice:12 fill;
+  border-image-width:12px;
+  border-image-outset:0;
+  color:#fff;
+  text-shadow:0 2px 4px #000a;
+  border-width:0;
+  box-shadow:none;
+}
+button.fnf-sprite:active,
+#menu>button.fnf-sprite:active{
+  transform:scale(.9) scaleY(.85);
+  filter:brightness(1.1) saturate(1.15);
+}
+/* Orientación horizontal: botones más anchos y fáciles de alcanzar con el pulgar */
+@media(orientation:landscape){
+  #menu{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right));display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #menu>button{max-width:min(420px,70vw);min-height:64px;font-size:20px;margin:8px auto}
+  :root[data-menu=cuadros] #menu>button{max-width:min(200px,42vw);min-height:110px}
+}

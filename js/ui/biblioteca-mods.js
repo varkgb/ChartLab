@@ -42,6 +42,8 @@ async function libMenu(uso) {
   ventana('📚 Biblioteca', box => {
     if (!uso) {
       btn(box, '⭐ Mis presets de personajes', presetsMenu, 'main');
+      btn(box, '🌐 Modo Global (comunidad)', globalMenu, 'fnf-btn main');
+      btn(box, '☁ Subir a Modo Global', () => subirAGlobal(), 'fnf-btn');
       el(box, 'b', 'Mods importados');
       const i = el(box, 'input');
       i.type = 'file';
@@ -73,6 +75,7 @@ async function libMod(q, uso) {
   const d = await libGet('lib-' + q.id), rutas = Object.keys(d.files).filter(r => !uso || uso.sirve(r));
   ventana('📁 ' + q.name, box => {
     btn(box, '← Mis mods', () => libMenu(uso));
+    if (!uso) btn(box, '☁ Subir a Modo Global', () => subirAGlobal(q.id), 'fnf-btn');
     if (!rutas.length) el(box, 'div', 'Este mod no tiene archivos de ese tipo.');
     for (const [c, t] of CATS) {
       const n = rutas.filter(r => catDe(r) === c).length;
@@ -211,5 +214,155 @@ document.querySelectorAll('input[type=file]').forEach(i => {
   b.textContent = '📚 Biblioteca';
   b.onclick = () => libMenu();
   document.getElementById('mod').after(b)
+}
+
+/* ========== Modo Global Gratis (Firebase Firestore + Storage, SDK modular v9) ========== */
+/* Pega tu firebaseConfig abajo. Sin él, las funciones avisan y no rompen la app. */
+const firebaseConfig = {
+  // PEGA AQUÍ TU firebaseConfig
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.appspot.com",
+  messagingSenderId: "TU_SENDER_ID",
+  appId: "TU_APP_ID"
+};
+
+let fbApp = null, fbDb = null, fbStorage = null;
+
+async function initFirebase() {
+  if (fbApp) return true;
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'TU_API_KEY') {
+    alert('Configura firebaseConfig en js/ui/biblioteca-mods.js con los datos de tu proyecto Firebase.');
+    return false;
+  }
+  try {
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js');
+    const { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js');
+    const { getStorage, ref, uploadBytes, getDownloadURL } = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js');
+    fbApp = initializeApp(firebaseConfig);
+    fbDb = getFirestore(fbApp);
+    fbStorage = getStorage(fbApp);
+    window._fb = { collection, addDoc, getDocs, query, orderBy, limit, ref, uploadBytes, getDownloadURL };
+    return true;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo cargar Firebase: ' + e.message);
+    return false;
+  }
+}
+
+/** Empaqueta el mod actual (o uno de la biblioteca) en un .zip ligero y lo sube */
+async function subirAGlobal(libId) {
+  if (!(await initFirebase())) return;
+  const { ref, uploadBytes, getDownloadURL, collection, addDoc } = window._fb;
+  let nombre = (typeof mod !== 'undefined' && mod.folder) ? mod.folder : 'ModLab-mod';
+  let autor = prompt('Tu nombre o nick (autor):', localStorage.getItem('ml-autor') || '') || 'Anónimo';
+  try { localStorage.setItem('ml-autor', autor) } catch (e) {}
+  let titulo = prompt('Título del mod en Modo Global:', nombre);
+  if (!titulo) return;
+
+  const msg = el(document.body, 'div', 'Preparando y subiendo…', 'modal');
+  msg.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000c;display:grid;place-content:center;color:#fff;font:20px system-ui';
+  try {
+    let blob;
+    if (libId) {
+      const d = await libGet('lib-' + libId);
+      if (!d || !d.files) throw Error('Mod no encontrado en biblioteca');
+      const files = [];
+      for (const [n, b] of Object.entries(d.files)) {
+        const data = b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : (b instanceof Uint8Array ? b : new Uint8Array(b));
+        files.push([n, data]);
+      }
+      blob = zip(files);
+      nombre = d.name || nombre;
+    } else {
+      // Empaqueta el mod actual: intercepta give() temporalmente para obtener el blob
+      if (typeof saveZip !== 'function') throw Error('No hay mod activo para empaquetar.');
+      let capturado = null;
+      const giveOrig = window.give;
+      window.give = async (data, name, note) => {
+        capturado = data instanceof Blob ? data : new Blob([data]);
+        return capturado;
+      };
+      try {
+        await saveZip();
+      } finally {
+        window.give = giveOrig;
+      }
+      if (!capturado) throw Error('No se pudo generar el ZIP del mod actual. Guarda o crea contenido primero.');
+      blob = capturado;
+    }
+    const id = 'g' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const storageRef = ref(fbStorage, 'mods/' + id + '.zip');
+    await uploadBytes(storageRef, blob, { contentType: 'application/zip' });
+    const url = await getDownloadURL(storageRef);
+    await addDoc(collection(fbDb, 'mods'), {
+      title: titulo,
+      author: autor,
+      url,
+      storagePath: 'mods/' + id + '.zip',
+      created: Date.now(),
+      size: blob.size
+    });
+    msg.textContent = '✅ Subido a Modo Global';
+    setTimeout(() => msg.remove(), 1800);
+  } catch (e) {
+    console.error(e);
+    msg.textContent = 'Error al subir: ' + e.message;
+    setTimeout(() => msg.remove(), 3500);
+  }
+}
+
+/** Lista los mods de la comunidad y permite Descargar y Jugar */
+async function globalMenu() {
+  if (!(await initFirebase())) return;
+  const { collection, getDocs, query, orderBy, limit } = window._fb;
+  ventana('🌐 Modo Global', async (box, cerrar) => {
+    el(box, 'div', 'Mods subidos por la comunidad. Toca “Descargar y Jugar” para instalarlos en tu biblioteca local.');
+    const listaEl = el(box, 'div');
+    listaEl.textContent = 'Cargando…';
+    try {
+      const q = query(collection(fbDb, 'mods'), orderBy('created', 'desc'), limit(50));
+      const snap = await getDocs(q);
+      listaEl.textContent = '';
+      if (snap.empty) {
+        el(listaEl, 'div', 'Todavía no hay mods públicos. Sé el primero en subir uno.');
+        return;
+      }
+      snap.forEach(doc => {
+        const d = doc.data();
+        const fila = el(listaEl, 'div');
+        fila.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--ac);border-radius:10px;margin:8px 0';
+        el(fila, 'b', d.title || 'Sin título');
+        el(fila, 'small', 'por ' + (d.author || 'Anónimo') + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : ''));
+        const b = btn(fila, '⬇ Descargar y Jugar', async () => {
+          b.disabled = true;
+          b.textContent = 'Descargando…';
+          try {
+            const res = await fetch(d.url);
+            if (!res.ok) throw Error('HTTP ' + res.status);
+            const blob = await res.blob();
+            const z = await leerZip(blob);
+            const files = {};
+            for (const r in z) if (!r.endsWith('/')) files[r] = new Blob([await z[r]()]);
+            const id = 'g' + Date.now();
+            const nombre = d.title || 'Mod Global';
+            await libPut('lib-' + id, { name: nombre, files, global: true, author: d.author });
+            await libPut('lib-lista', [...await libLista(), { id, name: nombre }]);
+            b.textContent = '✅ Instalado';
+            setTimeout(() => { cerrar(); libMenu(); }, 900);
+          } catch (e) {
+            alert('No se pudo descargar: ' + e.message);
+            b.disabled = false;
+            b.textContent = '⬇ Descargar y Jugar';
+          }
+        }, 'fnf-btn main');
+      });
+    } catch (e) {
+      listaEl.textContent = 'Error al listar: ' + e.message + '. Revisa las reglas de Firestore (lectura pública recomendada para la colección mods).';
+    }
+    btn(box, '← Volver', () => libMenu(), 'atras');
+  });
 }
 

@@ -114,7 +114,10 @@ $('test').onclick = () => {
       testing = true;
       $('test').textContent = '✖ Salir';
       reset();
-      start()    
+      (async () => {
+        if (typeof cineAppOnTestStart === 'function') await cineAppOnTestStart();
+        start();
+      })();
 }, 'main');
     btn(box, '🔄 Horizontal (completo + editor)', () => {
       close();

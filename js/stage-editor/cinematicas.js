@@ -12,7 +12,7 @@ function cineKey(k) {
 async function cineTiene(k) {
   try {
     const f = await dbGet(cineKey(k));
-    return !!(f && (f.size || f.arrayBuffer));
+    return !!(f && (f.size || f.name));
   } catch (e) {
     return false;
   }
@@ -36,9 +36,98 @@ function cinePreview(file, box) {
   box.appendChild(v);
 }
 
+/* ---- preview en la app al Probar ---- */
+let cineAppBg = null, cineAppOv = null;
+
+function cineAppStop() {
+  if (cineAppBg) {
+    try { cineAppBg.pause(); } catch (e) {}
+    try { URL.revokeObjectURL(cineAppBg.src); } catch (e) {}
+    cineAppBg.remove();
+    cineAppBg = null;
+  }
+  if (cineAppOv) {
+    cineAppOv.remove();
+    cineAppOv = null;
+  }
+}
+
+async function cineAppPlay(k, { loop = false, full = false } = {}) {
+  cineAppStop();
+  let f = null;
+  try { f = await dbGet(cineKey(k)); } catch (e) {}
+  if (!f) return false;
+  const wrap = document.createElement('div');
+  wrap.id = 'cine-app-ov';
+  wrap.style.cssText = full
+    ? 'position:fixed;inset:0;z-index:9998;background:#000;display:flex;align-items:center;justify-content:center'
+    : 'position:fixed;inset:0;z-index:1;background:#000;pointer-events:none';
+  const v = document.createElement('video');
+  v.playsInline = true;
+  v.muted = !full; /* fondo silencioso; cinemática puede sonar */
+  v.loop = loop;
+  v.style.cssText = full
+    ? 'max-width:100%;max-height:100%;width:auto;height:auto;background:#000'
+    : 'width:100%;height:100%;object-fit:contain;background:#000';
+  v.src = URL.createObjectURL(f);
+  wrap.appendChild(v);
+  document.body.appendChild(wrap);
+  cineAppOv = wrap;
+  cineAppBg = v;
+  try { await v.play(); } catch (e) {}
+  return true;
+}
+
+/** Llamar al entrar en modo Probar (vertical) */
+async function cineAppOnTestStart() {
+  /* cinemática de inicio a pantalla completa, luego fondo en loop detrás del canvas */
+  const hasIni = await cineTiene('ini');
+  if (hasIni) {
+    await cineAppPlay('ini', { full: true, loop: false });
+    await new Promise(res => {
+      if (!cineAppBg) return res();
+      const done = () => { cineAppBg.removeEventListener('ended', done); res(); };
+      cineAppBg.addEventListener('ended', done);
+      setTimeout(res, 60000);
+    });
+    cineAppStop();
+  }
+  if (await cineTiene('bg')) {
+    await cineAppPlay('bg', { full: false, loop: true });
+    /* canvas encima del video */
+    const cv = document.getElementById('cv') || document.querySelector('canvas');
+    if (cv) {
+      cv.style.position = 'relative';
+      cv.style.zIndex = '2';
+      cv.style.background = 'transparent';
+    }
+  }
+}
+
+/** Al salir de probar o al terminar la canción: cinemática final */
+async function cineAppOnTestEnd() {
+  const hadFin = await cineTiene('fin');
+  cineAppStop();
+  if (hadFin) {
+    await cineAppPlay('fin', { full: true, loop: false });
+    await new Promise(res => {
+      if (!cineAppBg) return res();
+      const done = () => { cineAppBg.removeEventListener('ended', done); res(); };
+      cineAppBg.addEventListener('ended', done);
+      setTimeout(res, 60000);
+    });
+    cineAppStop();
+  }
+  const cv = document.getElementById('cv') || document.querySelector('canvas');
+  if (cv) {
+    cv.style.background = '';
+    cv.style.zIndex = '';
+  }
+}
+
 function cineMenu() {
   full('Cinemáticas y video (.mp4)', async box => {
-    el(box, 'div', 'Solo archivos .mp4. Si el video es vertical, el juego rellena con negro a los lados.');
+    el(box, 'div', 'Solo .mp4. Vertical → bandas negras. Al Probar en la app también se ven.');
     for (const [k, t] of CINE) {
       const row = el(box, 'div');
       row.style.cssText = 'margin:10px 0;padding:8px;border:1px solid #333;border-radius:8px';
@@ -46,19 +135,17 @@ function cineMenu() {
       const has = await cineTiene(k);
       status.textContent = has ? `✅ ${t}: importado` : `○ ${t}: sin archivo`;
       status.style.color = has ? '#3ddc97' : '#aaa';
-
       if (has) {
         try {
           const f = await dbGet(cineKey(k));
           if (f) cinePreview(f, row);
         } catch (e) {}
       }
-
       fileIn(row, has ? 'Reemplazar .mp4' : 'Importar .mp4', async f => {
         if (!/\.mp4$/i.test(f.name)) throw Error('Elige un video .mp4');
         await dbPut(cineKey(k), f);
         say('Guardado: ' + t);
-        cineMenu(); /* refrescar estado */
+        cineMenu();
       });
       if (has) {
         btn(row, 'Quitar', async () => {
@@ -78,14 +165,16 @@ async function cineExport(add, sn) {
     const f = await dbGet(cineKey(k));
     if (!f) continue;
     hay[k] = 1;
-    /* Estructura tipo Mario: videos/nombreCancion/ini.mp4 */
-    const sub = k === 'bg' ? 'bg' : k;
-    add(`videos/${sn}/${sub}.mp4`, new Uint8Array(await f.arrayBuffer()));
+    const sub = k;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    /* Ruta normal */
+    add(`videos/${sn}/${sub}.mp4`, bytes);
+    /* Workaround: este puerto busca assets/videos/videos/... */
+    add(`videos/videos/${sn}/${sub}.mp4`, bytes);
   }
   if (!hay.ini && !hay.fin && !hay.bg) return;
 
   const cls = 'Cine' + String(sn).replace(/[^a-zA-Z0-9]/g, '');
-  /* Paths.videos('song/bg') → assets/videos/song/bg.mp4 (sin doble videos/) */
   add(`scripts/${sn}-cine.hxc`, enc(`import Std;
 import funkin.Paths;
 import funkin.modding.module.Module;
@@ -110,12 +199,30 @@ class ${cls} extends Module {
     return sid == "${sn}" || sid.indexOf("${sn}") >= 0 || "${sn}".indexOf(sid) >= 0;
   }
 
+  function tryPlay(name:String, ?tipo:Dynamic) {
+    /* Varias rutas: el puerto móvil duplica videos/ a veces */
+    var paths = [
+      Paths.videos("${sn}/" + name),
+      Paths.videos("videos/${sn}/" + name),
+      "${sn}/" + name,
+      "videos/${sn}/" + name
+    ];
+    for (p in paths) {
+      try {
+        if (tipo != null) VideoCutscene.play(p, tipo);
+        else VideoCutscene.play(p);
+        return true;
+      } catch (e:Dynamic) {}
+    }
+    return false;
+  }
+
   override function onCountdownStart(event) {
     super.onCountdownStart(event);
     if (${hay.ini ? 'true' : 'false'} && esta() && vistoIni != PlayState.instance) {
       vistoIni = PlayState.instance;
       event.cancel();
-      playCut(Paths.videos("${sn}/ini"), CutsceneType.STARTING);
+      tryPlay("ini", CutsceneType.STARTING);
       return;
     }
     if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
@@ -137,7 +244,7 @@ class ${cls} extends Module {
     if (${hay.fin ? 'true' : 'false'} && esta() && vistoFin != PlayState.instance) {
       vistoFin = PlayState.instance;
       event.cancel();
-      playCut(Paths.videos("${sn}/fin"), CutsceneType.ENDING);
+      tryPlay("fin", CutsceneType.ENDING);
     }
   }
 
@@ -152,14 +259,6 @@ class ${cls} extends Module {
     } catch (e:Dynamic) {}
   }
 
-  function playCut(path:String, tipo:Dynamic) {
-    try {
-      VideoCutscene.play(path, tipo);
-    } catch (e:Dynamic) {
-      try { VideoCutscene.play(path); } catch (e2:Dynamic) {}
-    }
-  }
-
   function hideChars(game, hide) {
     try {
       var st = game.currentStage;
@@ -171,7 +270,6 @@ class ${cls} extends Module {
   }
 
   function ensureLetter(game) {
-    /* Pantalla negra detrás del video (letterbox si es vertical) */
     if (letter != null) return;
     try {
       letter = new FunkinSprite(0, 0);
@@ -189,32 +287,27 @@ class ${cls} extends Module {
     hideChars(game, true);
     ensureLetter(game);
     if (letter != null) letter.visible = true;
+    tryPlay("bg");
     try {
-      /* Solo el nombre relativo: Paths.videos ya pone videos/ */
-      var path = Paths.videos("${sn}/bg");
-      VideoCutscene.play(path);
-      try {
-        if (VideoCutscene.blackScreen != null) {
-          VideoCutscene.blackScreen.visible = true;
-          VideoCutscene.blackScreen.cameras = [game.camGame];
-          VideoCutscene.blackScreen.zIndex = -90;
-        }
-        if (VideoCutscene.vid != null) {
-          /* Fondo: cámara del juego; HUD (flechas/barra) queda encima */
-          VideoCutscene.vid.cameras = [game.camGame];
-          VideoCutscene.vid.zIndex = -40;
-          try {
-            VideoCutscene.vid.setGraphicSize(0, FlxG.height);
-            VideoCutscene.vid.updateHitbox();
-            VideoCutscene.vid.screenCenter();
-          } catch (eFit:Dynamic) {}
-        }
-        if (game.camHUD != null) {
-          game.camHUD.visible = true;
-          game.camHUD.alpha = 1;
-        }
-        try { game.refresh(); } catch (e2:Dynamic) {}
-      } catch (e3:Dynamic) {}
+      if (VideoCutscene.blackScreen != null) {
+        VideoCutscene.blackScreen.visible = true;
+        VideoCutscene.blackScreen.cameras = [game.camGame];
+        VideoCutscene.blackScreen.zIndex = -90;
+      }
+      if (VideoCutscene.vid != null) {
+        VideoCutscene.vid.cameras = [game.camGame];
+        VideoCutscene.vid.zIndex = -40;
+        try {
+          VideoCutscene.vid.setGraphicSize(0, FlxG.height);
+          VideoCutscene.vid.updateHitbox();
+          VideoCutscene.vid.screenCenter();
+        } catch (eFit:Dynamic) {}
+      }
+      if (game.camHUD != null) {
+        game.camHUD.visible = true;
+        game.camHUD.alpha = 1;
+      }
+      try { game.refresh(); } catch (e2:Dynamic) {}
     } catch (e:Dynamic) {}
   }
 

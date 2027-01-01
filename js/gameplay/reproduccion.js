@@ -255,6 +255,7 @@ function leave() {
   closeModal();
   stop();
   soltarFondo();
+  if (typeof cineAppStop === 'function') cineAppStop();
   clearTimeout(retry);
   dead = null;
   testing = false;

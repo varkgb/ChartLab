@@ -94,9 +94,13 @@ async function cineAppOnTestStart() {
   }
   if (await cineTiene('bg')) {
     await cineAppPlay('bg', { full: false, loop: true });
-    /* canvas encima del video */
-    const cv = document.getElementById('cv') || document.querySelector('canvas');
-    if (cv) {
+    /* canvas encima del video (vertical cv o horizontal sc) */
+    const cvs = [
+      document.getElementById('sc'),
+      document.getElementById('cv'),
+      document.querySelector('canvas')
+    ].filter(Boolean);
+    for (const cv of cvs) {
       cv.style.position = 'relative';
       cv.style.zIndex = '2';
       cv.style.background = 'transparent';
@@ -118,8 +122,12 @@ async function cineAppOnTestEnd() {
     });
     cineAppStop();
   }
-  const cv = document.getElementById('cv') || document.querySelector('canvas');
-  if (cv) {
+  const cvs = [
+    document.getElementById('sc'),
+    document.getElementById('cv'),
+    document.querySelector('canvas')
+  ].filter(Boolean);
+  for (const cv of cvs) {
     cv.style.background = '';
     cv.style.zIndex = '';
   }
@@ -167,10 +175,14 @@ async function cineExport(add, sn) {
     hay[k] = 1;
     const sub = k;
     const bytes = new Uint8Array(await f.arrayBuffer());
-    /* Ruta normal */
-    add(`videos/${sn}/${sub}.mp4`, bytes);
-    /* Workaround: este puerto busca assets/videos/videos/... */
+    /* 
+      Paths.videos("cancion/bg") en V-Slice/base busca en:
+        assets/videos/videos/cancion/bg.mp4
+      Por eso hay que colocar el archivo en videos/videos/... 
+      (también dejamos la ruta simple por si el puerto no duplica)
+    */
     add(`videos/videos/${sn}/${sub}.mp4`, bytes);
+    add(`videos/${sn}/${sub}.mp4`, bytes);
   }
   if (!hay.ini && !hay.fin && !hay.bg) return;
 
@@ -200,12 +212,13 @@ class ${cls} extends Module {
   }
 
   function tryPlay(name:String, ?tipo:Dynamic) {
-    /* Varias rutas: el puerto móvil duplica videos/ a veces */
+    /* Paths.videos("cancion/bg") → busca videos/videos/cancion/bg.mp4 */
     var paths = [
       Paths.videos("${sn}/" + name),
-      Paths.videos("videos/${sn}/" + name),
+      Paths.videos(name),
       "${sn}/" + name,
-      "videos/${sn}/" + name
+      "videos/${sn}/" + name,
+      "videos/videos/${sn}/" + name
     ];
     for (p in paths) {
       try {
@@ -298,7 +311,25 @@ class ${cls} extends Module {
         VideoCutscene.vid.cameras = [game.camGame];
         VideoCutscene.vid.zIndex = -40;
         try {
-          VideoCutscene.vid.setGraphicSize(0, FlxG.height);
+          /* Contain: escala para caber (bandas negras si el video es vertical en pantalla horizontal) */
+          var vw = 0.;
+          var vh = 0.;
+          try {
+            vw = VideoCutscene.vid.frameWidth;
+            vh = VideoCutscene.vid.frameHeight;
+          } catch (eDim:Dynamic) {
+            try {
+              vw = VideoCutscene.vid.width;
+              vh = VideoCutscene.vid.height;
+            } catch (e2:Dynamic) {}
+          }
+          if (vw > 1 && vh > 1) {
+            var sc = Math.min(FlxG.width / vw, FlxG.height / vh);
+            VideoCutscene.vid.setGraphicSize(Std.int(vw * sc), Std.int(vh * sc));
+          } else {
+            /* Fallback: forzar altura (pillarbox en horizontal) */
+            VideoCutscene.vid.setGraphicSize(0, FlxG.height);
+          }
           VideoCutscene.vid.updateHitbox();
           VideoCutscene.vid.screenCenter();
         } catch (eFit:Dynamic) {}

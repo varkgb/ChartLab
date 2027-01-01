@@ -30,10 +30,11 @@ async function openStage() {
   closeModal(true);
   modal('Modo horizontal', (box, close) => {
     el(box, 'div', 'Gira el teléfono si hace falta. Con ⏸ abres el editor.');
-    btn(box, '▶ Jugar', () => {
+    btn(box, '▶ Jugar', async () => {
       close();
-      start()    
-}, 'main');
+      if (typeof cineAppOnTestStart === 'function') await cineAppOnTestStart();
+      start();
+    }, 'main');
     btn(box, '✏️ Editar escena', () => {
       close();
       edit()    

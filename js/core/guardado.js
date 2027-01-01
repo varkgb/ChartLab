@@ -117,7 +117,7 @@ async function songFiles(add) {
   const sid = slug(scene.stageId) || 'mi-escenario';
   if (DIFS.some(k => notes[k].length)) {
     const song = exportSong(DIFS, true), id = song.id;
-    for (const [n, d] of song.files) if (n !== 'manifest.json') add((n.endsWith('.ogg') ? 'songs/' : 'data/songs/') + id + '/' + n, d)
+    for (const [n, d] of song.files) if (n !== 'manifest.json') add((/\.(ogg|mp3)$/i.test(n) ? 'songs/' : 'data/songs/') + id + '/' + n, d)
   }
   if (scene.arrows) {
     const A = scene.arrows, dir = 'noteskins/' + A.id + '/', assets = {};
@@ -374,6 +374,19 @@ async function loadSkin() {
 
 async function loadSong(c, prefix) {
   notes = { ...vacias(), ...c?.notes };
+  /* Migrar carril EXT antiguo → notas del rival (sin hoja) */
+  try {
+    for (const dif of Object.keys(notes)) {
+      for (const o of (notes[dif] || [])) {
+        if (o && o.hoja) {
+          o.d = 4 + ((+o.d || 0) % 4);
+          delete o.hoja;
+          if (o.k && (String(o.k).startsWith('canta-') || String(o.k).startsWith('tercera:'))) delete o.k;
+        }
+      }
+    }
+    if (typeof scene !== 'undefined' && scene) scene.carriles = [];
+  } catch (e) {}
   events = c?.events || [];
   hist = [];
   window.Hist?.chart.reinicia();
@@ -392,8 +405,15 @@ async function loadSong(c, prefix) {
     if (!q) continue;
     const a = await q.blob.arrayBuffer();
     ac = ac || new AudioContext();
-    const ogg = /\.ogg$/i.test(q.name) ? new Uint8Array(a.slice(0)) : null;
-    pistas[k] = { buf: await decodificar(a), name: q.name, ogg }
+    const bytes = new Uint8Array(a.slice(0));
+    pistas[k] = {
+      buf: await decodificar(a),
+      name: q.name,
+      ogg: /\.ogg$/i.test(q.name) ? bytes : null,
+      mp3: /\.mp3$/i.test(q.name) ? bytes : null,
+      audio: bytes,
+      ext: /\.ogg$/i.test(q.name) ? 'ogg' : (/\.mp3$/i.test(q.name) ? 'mp3' : 'ogg')
+    }
   }
   fit();
   showLen()
@@ -478,7 +498,7 @@ async function saveZip() {
       const id = slug(songName()) || 'cancion';
       ids.push(id);
       orden[mod.songs.findIndex(x => x.id === q.id)] = id;
-      if (!pistas.inst?.ogg) noInst.push(q.name);
+      if (!pistas.inst?.ogg && !pistas.inst?.mp3 && !pistas.inst?.audio) noInst.push(q.name);
       const old = scene.stageId, sig = JSON.stringify(scene.list.map(e => [e.id, e.x, e.y, e.s, e.z, e.flip]));
       let sid = slug(old) || 'mi-escenario';
       if (stages[sid] && stages[sid] !== sig) sid += '-' + id;

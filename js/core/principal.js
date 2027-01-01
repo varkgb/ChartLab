@@ -248,7 +248,7 @@ $('dif').onchange = () => {
 };
 
 $('aud').onclick = () => modal('Audio de la canción', (box, close) => {
-  el(box, 'div', 'Carga el instrumental y las voces; suenan juntos. Para exportar usa .ogg.');
+  el(box, 'div', 'Carga el instrumental y las voces (.ogg o .mp3). Suenan juntos.');
   extrasAudio(box);
   for (const k in TRACK) {
     const
@@ -257,7 +257,7 @@ $('aud').onclick = () => modal('Audio de la canción', (box, close) => {
       info = el(box, 'div', st_()),
       i = el(box, 'input');
     i.type = 'file';
-    i.accept = 'audio/*,.ogg';
+    i.accept = 'audio/ogg,audio/mpeg,audio/mp3,.ogg,.mp3,audio/*';
     i.onchange = async () => {
       const f = i.files[0];
       if (!f) return;
@@ -267,11 +267,19 @@ $('aud').onclick = () => modal('Audio de la canción', (box, close) => {
         const a = await f.arrayBuffer();
         ac = ac || new AudioContext();
         const b = await decodificar(a.slice(0));
-        pistas[k] = { buf: b, name: f.name, ogg: /\.ogg$/i.test(f.name) ? new Uint8Array(a) : null };
+        const bytes = new Uint8Array(a.slice(0));
+        pistas[k] = {
+          buf: b,
+          name: f.name,
+          ogg: /\.ogg$/i.test(f.name) ? bytes : null,
+          mp3: /\.mp3$/i.test(f.name) ? bytes : null,
+          audio: bytes,
+          ext: /\.ogg$/i.test(f.name) ? 'ogg' : (/\.mp3$/i.test(f.name) ? 'mp3' : (f.name.split('.').pop() || 'ogg'))
+        };
         keepAudio(k, f);
         fit();
         if (!k.startsWith('inst')) setTimeout(() => analizar(b), 100);
-        info.textContent = st_() + (pistas[k].ogg ? '' : ' (no se incluirá al exportar: no es .ogg)')
+        info.textContent = st_() + (pistas[k].ogg || pistas[k].mp3 ? '' : ' (para exportar usa .ogg o .mp3)')
       }
       catch (x) {
         info.textContent = 'No pude leer ese audio. Prueba con .ogg o .mp3.'      

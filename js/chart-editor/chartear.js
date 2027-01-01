@@ -309,11 +309,9 @@ class ${cls} extends Module {
 
 /* botón visible en la pantalla principal */
 addEventListener('load', () => {
-  const b = document.createElement('button');
-  b.id = 'carriles';
-  b.textContent = '➕ Carriles extra';
-  b.onclick = () => { stop(); carrilesMenu() };
-  $('auto').after(b)
+  /* Carril extra eliminado: las notas van al rival + evento Cambiar quién canta */
+  const old = document.getElementById('carriles');
+  if (old) old.remove();
 });
 
 /* juego base: tercera línea de flechas para el carril extra */

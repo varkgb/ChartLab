@@ -1,10 +1,10 @@
-/* ---------- cinemáticas y video de fondo ---------- */
+/* ---------- cinemáticas y video de fondo (mp4) ---------- */
 const CINE = [['ini', 'Al principio'], ['fin', 'Al final']];
 function cineMenu() {
   full('Cinemáticas y video (.mp4)', box => {
     el(box, 'b', 'Cinemáticas');
     for (const [k, t] of CINE) {
-      fileIn(box, t, async f => {
+      fileIn(box, t + ' (.mp4)', async f => {
         if (!/\.mp4$/i.test(f.name)) throw Error('Elige un video .mp4');
         await dbPut(`cine-${mod.cur}-${k}`, f);
         say('Cinemática guardada');
@@ -15,7 +15,7 @@ function cineMenu() {
       });
     }
     el(box, 'b', 'Video de fondo durante la canción');
-    el(box, 'div', 'Oculta personajes: solo se ven el video, las flechas, la barra de vida y los iconos. Actívalo también con el evento «Video de fondo».');
+    el(box, 'div', 'Solo .mp4. Oculta personajes; se ven flechas, barra e iconos. También con el evento «Video de fondo».');
     fileIn(box, 'Video de fondo (.mp4)', async f => {
       if (!/\.mp4$/i.test(f.name)) throw Error('Elige un video .mp4');
       await dbPut(`cine-${mod.cur}-bg`, f);
@@ -44,40 +44,48 @@ async function cineExport(add, sn) {
   }
   if (!hay.ini && !hay.fin && !hay.bg) return;
 
-  const cls = 'Cine' + sn.replace(/[^a-z0-9]/g, '');
-  add(`scripts/${sn}-cine.hxc`, enc(`import funkin.Paths;
+  const cls = 'Cine' + String(sn).replace(/[^a-zA-Z0-9]/g, '');
+  add(`scripts/${sn}-cine.hxc`, enc(`import Std;
+import funkin.Paths;
 import funkin.modding.module.Module;
 import funkin.play.PlayState;
 import funkin.play.cutscene.VideoCutscene;
 import funkin.play.cutscene.VideoCutscene.CutsceneType;
-import flixel.FlxG;
-import flixel.FlxSprite;
-import openfl.media.Video;
-import openfl.net.NetConnection;
-import openfl.net.NetStream;
 
 class ${cls} extends Module {
   var vistoIni = null;
   var vistoFin = null;
-  var bgOn = false;
+  var bgStarted = false;
   function new() { super("${sn}-cine"); }
   function esta() {
     var g = PlayState.instance;
-    return g != null && g.currentSong != null && (g.currentSong.id == "${sn}" || Std.string(g.currentSong.id).indexOf("${sn}") >= 0);
+    if (g == null || g.currentSong == null) return false;
+    var sid = Std.string(g.currentSong.id);
+    return sid == "${sn}" || sid.indexOf("${sn}") >= 0 || "${sn}".indexOf(sid) >= 0;
   }
   override function onCountdownStart(event) {
     super.onCountdownStart(event);
-    if (${!!hay.ini} && esta() && vistoIni != PlayState.instance) {
+    if (${hay.ini ? 'true' : 'false'} && esta() && vistoIni != PlayState.instance) {
       vistoIni = PlayState.instance;
       event.cancel();
       VideoCutscene.play(Paths.videos("${sn}-ini"), CutsceneType.STARTING);
       return;
     }
-    if (${!!hay.bg} && esta()) activarFondo(PlayState.instance, true);
+    if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
+      bgStarted = true;
+      playFondo(PlayState.instance);
+    }
+  }
+  override function onSongStart(event) {
+    super.onSongStart(event);
+    if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
+      bgStarted = true;
+      playFondo(PlayState.instance);
+    }
   }
   override function onSongEnd(event) {
     super.onSongEnd(event);
-    if (${!!hay.fin} && esta() && vistoFin != PlayState.instance) {
+    if (${hay.fin ? 'true' : 'false'} && esta() && vistoFin != PlayState.instance) {
       vistoFin = PlayState.instance;
       event.cancel();
       VideoCutscene.play(Paths.videos("${sn}-fin"), CutsceneType.ENDING);
@@ -88,30 +96,52 @@ class ${cls} extends Module {
     if (!esta()) return;
     var g = PlayState.instance;
     if (g == null) return;
-    /* Si el evento ChVideoBg activó el flag */
     try {
-      if (g._modlabVideoBg == true && !bgOn) activarFondo(g, true);
-      if (g._modlabVideoBg == false && bgOn) activarFondo(g, false);
-    } catch (e:Dynamic) {}
-  }
-  function activarFondo(game, on) {
-    bgOn = on;
-    try {
-      var st = game.currentStage;
-      if (st != null) {
-        if (st.getDad() != null) st.getDad().visible = !on;
-        if (st.getBoyfriend() != null) st.getBoyfriend().visible = !on;
-        if (st.getGirlfriend() != null) st.getGirlfriend().visible = !on;
+      if (g._modlabVideoBg == true) {
+        g._modlabVideoBg = null;
+        playFondo(g);
+      }
+      if (g._modlabVideoBg == false) {
+        g._modlabVideoBg = null;
+        stopFondo(g);
       }
     } catch (e:Dynamic) {}
-    /* HUD (flechas, barra, iconos) se queda visible en camHUD */
-    if (on) {
+  }
+  function hideChars(game, hide) {
+    try {
+      var st = game.currentStage;
+      if (st == null) return;
+      if (st.getDad() != null) st.getDad().visible = !hide;
+      if (st.getBoyfriend() != null) st.getBoyfriend().visible = !hide;
+      if (st.getGirlfriend() != null) st.getGirlfriend().visible = !hide;
+    } catch (e:Dynamic) {}
+  }
+  function playFondo(game) {
+    if (game == null) return;
+    hideChars(game, true);
+    try {
+      VideoCutscene.play(Paths.videos("${sn}-bg"));
       try {
-        /* Intento de video vía cutscene mid-song no siempre existe; al menos ocultamos personajes.
-           El archivo videos/${sn}-bg.mp4 queda en el mod para usar con eventos/scripts del usuario. */
-        game._modlabVideoBgFile = "${sn}-bg";
-      } catch (e2:Dynamic) {}
-    }
+        if (VideoCutscene.vid != null) {
+          VideoCutscene.vid.cameras = [game.camGame];
+          VideoCutscene.vid.zIndex = -50;
+        }
+        if (VideoCutscene.blackScreen != null) {
+          VideoCutscene.blackScreen.cameras = [game.camGame];
+          VideoCutscene.blackScreen.zIndex = -60;
+          VideoCutscene.blackScreen.visible = true;
+        }
+        if (game.camHUD != null) game.camHUD.visible = true;
+        try { game.refresh(); } catch (e2:Dynamic) {}
+      } catch (e3:Dynamic) {}
+    } catch (e:Dynamic) {}
+  }
+  function stopFondo(game) {
+    hideChars(game, false);
+    try {
+      if (VideoCutscene.vid != null) VideoCutscene.vid.visible = false;
+      if (VideoCutscene.blackScreen != null) VideoCutscene.blackScreen.visible = false;
+    } catch (e:Dynamic) {}
   }
 }
 `));

@@ -1,6 +1,6 @@
 /* un carril extra con flechas propias */
 const litX = i => list().some(o => o.hoja && o.d % 4 === i && o.t <= cur && cur < o.t + Math.max(o.l || 0, 120));
-const carrilX = () => scene.carriles?.[0], nCols = () => carrilX() ? 12 : 8;
+const carrilX = () => null, nCols = () => 8; /* sin carril EXT */
 let _sortedList = null, _sortedAt = 0;
 function sceneSorted() {
   const now = performance.now();
@@ -85,9 +85,9 @@ function draw() {
   for (let k = first(L, cur - span - maxL); k < L.length; k++) {
     const o = L[k];
     if (o.t > cur + span) break;
-    if (o.hoja && !testing && o.hoja !== carrilX()?.id) continue;
+    /* hoja legacy → mostrar en rival */
     const
-      col = o.hoja ? 8 + o.d % 4 : o.d < 4 ? o.d + 4 : o.d - 4,
+      col = o.hoja ? 4 + (o.d % 4) : o.d < 4 ? o.d + 4 : o.d - 4,
       ln = testing ? lane(o.d, o.hoja) : { x: (col + .5) * w, w },
       d = o.d % 4,
       x = ln.x,

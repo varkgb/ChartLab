@@ -35,11 +35,11 @@ function archivosCancion() {
         p = k => pistas[propia ? k + sufAudio : k];
       const characters = { player, girlfriend: girl, opponent: dad.id };
       if (vari) characters.instrumental = vari;
-      if (p('voices')?.ogg) {
+      if (p('voices')?.ogg || p('voices')?.mp3 || p('voices')?.audio) {
         characters.playerVocals = [player];
         characters.opponentVocals = []      
 }
-      if (p('foe')?.ogg) characters.opponentVocals = [dad.id];
+      if (p('foe')?.ogg || p('foe')?.mp3 || p('foe')?.audio) characters.opponentVocals = [dad.id];
       const
         meta = {
           version: '2.2.4',
@@ -75,9 +75,11 @@ function archivosCancion() {
           generatedBy: by        
 };
       files.push([`${id}-metadata${suf}.json`, meta], [`${id}-chart${suf}.json`, enc(chart)]);
-      if (p('inst')?.ogg) files.push([`Inst${suf}.ogg`, p('inst').ogg]);
-      if (p('voices')?.ogg) files.push([`Voices-${player}${suf}.ogg`, p('voices').ogg]);
-      if (p('foe')?.ogg) files.push([`Voices-${dad.id}${suf}.ogg`, p('foe').ogg]);
+      const audioBlob = (q) => q?.ogg || q?.mp3 || q?.audio || null;
+      const audioExt = (q) => q?.ogg ? 'ogg' : (q?.mp3 ? 'mp3' : (q?.ext || 'ogg'));
+      if (audioBlob(p('inst'))) files.push([`Inst${suf}.` + audioExt(p('inst')), audioBlob(p('inst'))]);
+      if (audioBlob(p('voices'))) files.push([`Voices-${player}${suf}.` + audioExt(p('voices')), audioBlob(p('voices'))]);
+      if (audioBlob(p('foe'))) files.push([`Voices-${dad.id}${suf}.` + audioExt(p('foe')), audioBlob(p('foe'))]);
       return meta
     };
   const bpmB = +$('bpm').value || 120, jugador = solo ? pico : bf.id, girl = solo ? gfPico : gf.id;

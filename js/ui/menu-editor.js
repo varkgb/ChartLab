@@ -426,74 +426,108 @@ function menuExportScript() {
   const natives = main.filter(b => b.kind === 'native' || NATIVE_ACTIONS.has(b.action));
   const positions = {};
   for (const b of natives) positions[b.action] = { x: +b.x || 0.5, y: +b.y || 0.5 };
-  /* posiciones fijas en el script (sin parsear JSON en runtime) */
   const posLines = Object.entries(positions).map(([a, p]) =>
-    `    if (act == "${a}") { nx = w * ${p.x}; ny = h * ${p.y}; }`
+    `    if (act == "${a}") { nx = w * ${Number(p.x)}; ny = h * ${Number(p.y)}; }`
   ).join('\n');
 
+  /* Patrón como OptionsModule: onStateChangeEnd + recorrer items del menú */
   return `import funkin.modding.module.Module;
 import flixel.FlxG;
 import flixel.text.FlxText;
+import StringTools;
+
+using StringTools;
 
 /**
- * ModLab: reubica botones nativos del menú sin cambiar su skin.
+ * ModLab Main Menu — reubica botones nativos (skin intacto).
+ * Inspirado en el patrón onStateChangeEnd de mods de Options.
  */
 class ModLabMainMenu extends Module {
+  var lastState:String = "";
+
   function new() {
-    super("modlab-main-menu");
+    super("modlab-main-menu", 50);
   }
 
-  override function onCreate(event) {
-    super.onCreate(event);
+  override function onStateChangeEnd(event) {
+    super.onStateChangeEnd(event);
     try {
-      var st = Type.getClassName(Type.getClass(FlxG.state));
-      if (st == null || st.indexOf("MainMenu") < 0) return;
-    } catch (e:Dynamic) { return; }
-    try { applyNativePositions(); } catch (e:Dynamic) {}
+      var st = event != null ? event.targetState : FlxG.state;
+      applyToState(st);
+    } catch (e:Dynamic) {}
   }
 
   override function onUpdate(event) {
     super.onUpdate(event);
     try {
-      var st = Type.getClassName(Type.getClass(FlxG.state));
-      if (st != null && st.indexOf("MainMenu") >= 0) applyNativePositions();
+      var name = Type.getClassName(Type.getClass(FlxG.state));
+      if (name != null && name.indexOf("MainMenu") >= 0) applyToState(FlxG.state);
     } catch (e:Dynamic) {}
   }
 
-  function applyNativePositions() {
+  function applyToState(state:Dynamic) {
+    if (state == null) return;
+    var name:String = null;
+    try { name = Type.getClassName(Type.getClass(state)); } catch (e:Dynamic) { return; }
+    if (name == null || name.indexOf("MainMenu") < 0) return;
+
     var w:Float = FlxG.width;
     var h:Float = FlxG.height;
+
+    /* 1) menuItems / items estilo TextMenuItem */
+    tryMoveList(state, "menuItems", w, h);
+    tryMoveList(state, "items", w, h);
+
+    /* 2) members del state (AtlasText / FlxText) */
     try {
-      var state:Dynamic = FlxG.state;
-      var members:Dynamic = null;
-      try { members = state.members; } catch (e1:Dynamic) {}
-      if (members == null) return;
-      for (m in members) {
-        if (m == null) continue;
-        var txt:String = null;
-        try {
-          if (Std.isOfType(m, FlxText)) txt = (cast m:FlxText).text;
-        } catch (e2:Dynamic) {}
-        if (txt == null) continue;
-        var low = txt.toLowerCase();
-        var act:String = null;
-        if (low.indexOf("story") >= 0) act = "story";
-        else if (low.indexOf("free") >= 0) act = "freeplay";
-        else if (low.indexOf("upgrade") >= 0) act = "upgrade";
-        else if (low.indexOf("credit") >= 0) act = "credits";
-        else if (low.indexOf("option") >= 0) act = "options";
-        if (act == null) continue;
-        var nx:Float = w * 0.5;
-        var ny:Float = h * 0.5;
-${posLines}
-        try {
-          var mw:Float = 0;
-          var mh:Float = 0;
-          try { mw = m.width; mh = m.height; } catch (e3:Dynamic) {}
-          m.x = nx - mw / 2;
-          m.y = ny - mh / 2;
-        } catch (e4:Dynamic) {}
+      var members:Dynamic = state.members;
+      if (members != null) {
+        for (m in members) moveIfMatch(m, w, h);
       }
+    } catch (e2:Dynamic) {}
+  }
+
+  function tryMoveList(state:Dynamic, field:String, w:Float, h:Float) {
+    try {
+      var list:Dynamic = Reflect.field(state, field);
+      if (list == null) return;
+      var arr:Dynamic = null;
+      try { arr = list.members; } catch (e:Dynamic) { arr = list; }
+      if (arr == null) return;
+      for (m in arr) moveIfMatch(m, w, h);
+    } catch (e:Dynamic) {}
+  }
+
+  function moveIfMatch(m:Dynamic, w:Float, h:Float) {
+    if (m == null) return;
+    var txt:String = null;
+    try {
+      if (Std.isOfType(m, FlxText)) txt = (cast m:FlxText).text;
+    } catch (e:Dynamic) {}
+    if (txt == null) {
+      try { txt = Std.string(Reflect.field(m, "name")); } catch (e:Dynamic) {}
+    }
+    if (txt == null) {
+      try { txt = Std.string(Reflect.field(m, "label")); } catch (e:Dynamic) {}
+    }
+    if (txt == null) return;
+    var low = txt.toLowerCase();
+    var act:String = null;
+    if (low.indexOf("story") >= 0) act = "story";
+    else if (low.indexOf("free") >= 0) act = "freeplay";
+    else if (low.indexOf("upgrade") >= 0 || low.indexOf("no ads") >= 0) act = "upgrade";
+    else if (low.indexOf("credit") >= 0) act = "credits";
+    else if (low.indexOf("option") >= 0) act = "options";
+    if (act == null) return;
+    var nx:Float = w * 0.5;
+    var ny:Float = h * 0.5;
+${posLines}
+    try {
+      var mw:Float = 0;
+      var mh:Float = 0;
+      try { mw = m.width; mh = m.height; } catch (e:Dynamic) {}
+      m.x = nx - mw / 2;
+      m.y = ny - mh / 2;
     } catch (e:Dynamic) {}
   }
 }

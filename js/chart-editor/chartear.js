@@ -370,9 +370,9 @@ class ${cls} extends Module {
       linea.y = rival.y;
       linea.cameras = [game.camHUD];
       linea.zIndex = rival.zIndex;
-      /* Invisibles: no tapan el gameplay del jugador */
-      linea.visible = false;
-      linea.alpha = 0;
+      /* Misma zona que el enemigo; casi invisibles para no tapar al jugador */
+      linea.visible = true;
+      linea.alpha = 0.001;
       game.add(linea);
       cargar = true;
     }

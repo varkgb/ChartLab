@@ -154,13 +154,14 @@ async function songFiles(add) {
         cameraOffsets: e.camOff || CAM_DEF[e.kind]      
 };
       if (e.icon) add('images/icons/icon-' + e.id + '.png', await pngBytes(e.icon));
-      /* Solo icono de freeplay si el usuario lo importó (freeAnim o free).
-         No auto-exportar el icono de vida: eso duplicaba iconos en freeplay. */
+      /* Freeplay: freeAnim > free importado > fallback icon vida (solo dad, si no hay import) */
       if (e.freeAnim) {
         const A = await escalarFree(e);
         add('images/freeplay/icons/' + e.id + 'pixel.png', A.png);
         add('images/freeplay/icons/' + e.id + 'pixel.xml', enc(A.xml.replace('sheet.png', e.id + 'pixel.png')));
       } else if (e.free) {
+        add('images/freeplay/icons/' + e.id + 'pixel.png', await pngBytes(await cvBlob(await lienzoFree(e, e.freeAdj || { s: 1, x: 0, y: 0 }))));
+      } else if (e.icon && e.kind === 'dad') {
         add('images/freeplay/icons/' + e.id + 'pixel.png', await pngBytes(await cvBlob(await lienzoFree(e, e.freeAdj || { s: 1, x: 0, y: 0 }))));
       }
       if (!e.png) continue;
@@ -278,8 +279,23 @@ async function songFiles(add) {
 });
     props.push(prop)
   }
-  const
-    singers = scene.list.filter(e => e.kind === 'extra' && e.png && DIFS.some(k => notes[k].some(o => o.k === 'canta-' + e.id)));
+  const extraCanta = e => DIFS.some(k => notes[k].some(o => {
+    if (!o) return false;
+    if (o.k === 'canta-' + e.id || o.k === 'tercera:' + e.id) return true;
+    if (o.hoja && scene.carriles) {
+      const L = scene.carriles.find(c => c.id === o.hoja);
+      if (L?.quien === 'canta-' + e.id || L?.quien === e.id) return true;
+    }
+    return false;
+  }));
+  const singers = scene.list.filter(e => e.kind === 'extra' && e.png && extraCanta(e));
+  /* Si hay extra en escena y carril, también exportar script por si las notas usan hoja */
+  if (!singers.length) {
+    const anyHoja = DIFS.some(k => notes[k].some(o => o.hoja));
+    if (anyHoja) {
+      for (const e of scene.list.filter(x => x.kind === 'extra' && x.png)) singers.push(e);
+    }
+  }
   if (singers.length) {
     const sn = slug(songName()) || 'cancion';
     const cls = 'Extras' + sn.replace(/[^a-zA-Z0-9]/g, '');

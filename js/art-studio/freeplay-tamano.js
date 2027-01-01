@@ -44,17 +44,22 @@ function freeSize(k, volver) {
     const pintar = () => {
       if (!im) return;
       c.imageSmoothingEnabled = false;
-      c.fillStyle = '#1b1430';
+      /* Misma fila que freeplay del juego */
+      c.fillStyle = '#0d0a18';
       c.fillRect(0, 0, 320, 130);
-      c.fillStyle = '#4a4560';
-      c.fillRect(40, 25, 270, 60);
-      c.fillStyle = '#fff';
-      c.font = '20px monospace';
-      c.fillText(songName(), 100, 62);
+      c.fillStyle = '#1a2740';
+      c.fillRect(8, 30, 304, 70);
+      c.strokeStyle = '#3af';
+      c.lineWidth = 2;
+      c.strokeRect(8, 30, 304, 70);
       if (cuadro) {
         const { x, y, w, h } = cuadro, z = 2 * a.s;
-        c.drawImage(im, x, y, w, h, 10, 20, w * z, h * z);
-        return
+        const dw = w * z, dh = h * z;
+        c.drawImage(im, x, y, w, h, 18, 30 + (70 - dh) / 2, dw, dh);
+        c.fillStyle = '#9fe8ff';
+        c.font = 'bold 18px monospace';
+        c.fillText(String(songName() || e.name || '').slice(0, 16), 18 + dw + 10, 72, 170);
+        return;
       }
       const S = 32 * a.s, m = (Math.max(32, S) - S) / 2;
       c.save();
@@ -62,7 +67,10 @@ function freeSize(k, volver) {
       c.rect(10, 20, 310, 110);
       c.clip();
       c.drawImage(im, 10 + 2 * (a.x + m), 20 + 2 * (a.y + m), 2 * S, 2 * S);
-      c.restore()
+      c.restore();
+      c.fillStyle = '#9fe8ff';
+      c.font = 'bold 18px monospace';
+      c.fillText(String(songName() || e.name || '').slice(0, 16), 100, 72, 180);
     };
     (async () => {
       im = await createImageBitmap(e.freeAnim ? e.freeAnim.png : new Blob([await square(e.free || e.icon, 128, !e.free)]));

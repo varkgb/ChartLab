@@ -72,11 +72,23 @@ function judge() {
     const o = L[k];
     if (o.t > cur) break;
     if (done.has(o)) continue;
-    if (o.d > 3) {
+    if (o.hoja || (o.k && (String(o.k).startsWith('canta-') || String(o.k).startsWith('tercera:')))) {
+      done.add(o);
+      const hold = Math.max(holdSingMs(), o.l || 0);
+      let quien = extraOf(o);
+      if (!quien && o.hoja) {
+        const L = (scene.carriles || []).find(c => c.id === o.hoja);
+        const id = L?.quien?.startsWith('canta-') ? L.quien.slice(6) : (L?.quien || '');
+        if (id) quien = scene.list.find(e => e.id === id || e.uid === id) || null;
+      }
+      if (!quien) quien = scene.list.find(e => e.kind === 'extra') || null;
+      sing[quien?.uid || quien?.kind || 'extra'] = { d: o.d % 4, at: cur, to: cur + hold };
+      /* no iluminar strums del enemigo ni cantar dad */
+    } else if (o.d > 3) {
       done.add(o);
       const hold = Math.max(holdSingMs(), o.l || 0);
       const quien = extraOf(o);
-      if (!o.hoja && !quien) foe[o.d % 4] = cur + hold;
+      if (!quien) foe[o.d % 4] = cur + hold;
       sing[quien?.uid || quien?.kind || 'dad'] = { d: o.d % 4, at: cur, to: cur + hold };
     } else if (typeof esKindCanto === 'function' && esKindCanto(o.k)) {
       done.add(o);

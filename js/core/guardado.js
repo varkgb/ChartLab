@@ -154,12 +154,15 @@ async function songFiles(add) {
         cameraOffsets: e.camOff || CAM_DEF[e.kind]      
 };
       if (e.icon) add('images/icons/icon-' + e.id + '.png', await pngBytes(e.icon));
+      /* Solo icono de freeplay si el usuario lo importó (freeAnim o free).
+         No auto-exportar el icono de vida: eso duplicaba iconos en freeplay. */
       if (e.freeAnim) {
         const A = await escalarFree(e);
         add('images/freeplay/icons/' + e.id + 'pixel.png', A.png);
-        add('images/freeplay/icons/' + e.id + 'pixel.xml', enc(A.xml.replace('sheet.png', e.id + 'pixel.png')))
+        add('images/freeplay/icons/' + e.id + 'pixel.xml', enc(A.xml.replace('sheet.png', e.id + 'pixel.png')));
+      } else if (e.free) {
+        add('images/freeplay/icons/' + e.id + 'pixel.png', await pngBytes(await cvBlob(await lienzoFree(e, e.freeAdj || { s: 1, x: 0, y: 0 }))));
       }
-      else if (e.free || e.icon && e.kind === 'dad') add('images/freeplay/icons/' + e.id + 'pixel.png', await pngBytes(await cvBlob(await lienzoFree(e, e.freeAdj || { s: 1, x: 0, y: 0 }))));
       if (!e.png) continue;
       const m = media.get(e.uid), path = 'characters/' + e.id;
       let
@@ -279,32 +282,52 @@ async function songFiles(add) {
     singers = scene.list.filter(e => e.kind === 'extra' && e.png && DIFS.some(k => notes[k].some(o => o.k === 'canta-' + e.id)));
   if (singers.length) {
     const sn = slug(songName()) || 'cancion';
+    const cls = 'Extras' + sn.replace(/[^a-zA-Z0-9]/g, '');
     add(`scripts/${sn}-extras.hxc`, enc(`import StringTools;
 import funkin.modding.module.Module;
 import funkin.play.PlayState;
 
-class ${'Extras' + sn.replace(/[^a-z0-9]/g, '')} extends Module {
-  function new() { super("${sn}-extras"); }
+class ${cls} extends Module {
+  function new() {
+    super("${sn}-extras");
+  }
   override function onNoteHit(event) {
     super.onNoteHit(event);
-    var kind = event.note.noteData.kind;
+    if (event == null || event.note == null || event.note.noteData == null) return;
+    var kind:String = event.note.noteData.kind;
     if (kind == null) return;
-    var id = null;
-    if (StringTools.startsWith(kind, "canta-")) id = kind.substr(6);
-    else if (kind == "gfsing" || kind == "gf-sing") id = null; /* lo maneja el engine o GF */
-    else return;
-    if (id == null) {
+    var dir:Int = 0;
+    try { dir = event.note.noteData.data % 4; } catch (e:Dynamic) { dir = 0; }
+    var anims = ["singLEFT", "singDOWN", "singUP", "singRIGHT"];
+    if (StringTools.startsWith(kind, "canta-") || StringTools.startsWith(kind, "tercera:")) {
+      var id:String = StringTools.startsWith(kind, "canta-") ? kind.substr(6) : kind.substr(8);
+      if (id == null || id == "") return;
       try {
-        var gf = PlayState.instance.currentStage.getGirlfriend();
-        if (gf != null) gf.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][event.note.noteData.data % 4], true);
+        var quien = PlayState.instance.currentStage.getNamedProp(id);
+        if (quien != null) {
+          quien.playAnimation(anims[dir], true);
+          /* evita que el enemigo “cante” la misma nota del extra */
+          try {
+            var dad = PlayState.instance.currentStage.getDad();
+            if (dad != null && dad != quien) {
+              try { dad.dance(); } catch (e3:Dynamic) {
+                try { dad.playAnimation("idle", false); } catch (e4:Dynamic) {}
+              }
+            }
+          } catch (e2:Dynamic) {}
+        }
       } catch (e:Dynamic) {}
       return;
     }
-    var quien = PlayState.instance.currentStage.getNamedProp(id);
-    if (quien != null) quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][event.note.noteData.data % 4], true);
+    if (kind == "gfsing" || kind == "gf-sing" || kind == "gf_sing") {
+      try {
+        var gf = PlayState.instance.currentStage.getGirlfriend();
+        if (gf != null) gf.playAnimation(anims[dir], true);
+      } catch (e:Dynamic) {}
+    }
   }
 }
-`))
+`));
   }
   if (scene.custom) add(`data/stages/${sid}.json`, enc({ version: '1.0.1', name: sid, cameraZoom: 1, directory: 'shared', props, characters: chars }));
 }

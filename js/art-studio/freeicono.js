@@ -139,42 +139,50 @@ function freeIconMenu(kind, volver) {
       };
     if (e.freeAnim) (async () => {
       const img = await createImageBitmap(e.freeAnim.png), fr = parseAtlas(e.freeAnim.xml);
-      /* frames prefiltrados por animación: no se recalcula en cada frame */
       const porAnim = {};
       for (const f of fr) {
         const b = baseName(f);
         (porAnim[b] || (porAnim[b] = [])).push(f);
       }
       let lastN = -1, lastVer = '';
-      const
-        tick = () => {
-          if (!cn.isConnected) { try { img.close(); } catch (e) {} return; }
-          let l = porAnim[ver] || [], n = Math.floor((performance.now() - t0) * e.freeAnim.fps / 1000);
-          if (ver === 'confirm' && n >= l.length) {
-            ver = 'confirm-hold';
-            t0 = performance.now();
-            n = 0;
-            l = porAnim[ver] || [];
-          }
-          if (n === lastN && ver === lastVer) {
-            requestAnimationFrame(tick);
-            return;
-          }
-          lastN = n; lastVer = ver;
-          const f = l[n % Math.max(1, l.length)];
-          if (!f) { requestAnimationFrame(tick); return; }
-          x.clearRect(0, 0, 320, 160);
-          x.fillStyle = '#2b2638';
-          x.fillRect(40, 50, 275, 60);
-          x.fillStyle = '#9fe';
-          x.font = '22px monospace';
-          x.fillText(e.name, 150, 88, 155);
-          x.imageSmoothingEnabled = false;
-          const k = 2;
-          x.drawImage(img, f.x, f.y, f.w, f.h, 80 - f.w, 80 - f.h, f.w * k, f.h * k);
-          requestAnimationFrame(tick)
-        };
-      tick()
+      const tick = () => {
+        if (!cn.isConnected) { try { img.close(); } catch (e) {} return; }
+        let l = porAnim[ver] || [], n = Math.floor((performance.now() - t0) * e.freeAnim.fps / 1000);
+        if (ver === 'confirm' && n >= l.length) {
+          ver = 'confirm-hold';
+          t0 = performance.now();
+          n = 0;
+          l = porAnim[ver] || [];
+        }
+        if (n === lastN && ver === lastVer) {
+          requestAnimationFrame(tick);
+          return;
+        }
+        lastN = n; lastVer = ver;
+        const f = l[n % Math.max(1, l.length)];
+        if (!f) { requestAnimationFrame(tick); return; }
+        /* Previsualización estilo freeplay: fila oscura + icono a la izquierda + nombre */
+        x.clearRect(0, 0, 320, 160);
+        x.fillStyle = '#0d0a18';
+        x.fillRect(0, 0, 320, 160);
+        x.fillStyle = '#1a2740';
+        x.fillRect(8, 40, 304, 70);
+        x.strokeStyle = '#3af';
+        x.lineWidth = 2;
+        x.strokeRect(8, 40, 304, 70);
+        x.imageSmoothingEnabled = false;
+        const maxH = 56, sc = Math.min(2.2, maxH / Math.max(1, f.h), 72 / Math.max(1, f.w));
+        const dw = f.w * sc, dh = f.h * sc;
+        x.drawImage(img, f.x, f.y, f.w, f.h, 18, 40 + (70 - dh) / 2, dw, dh);
+        x.fillStyle = '#9fe8ff';
+        x.font = 'bold 20px monospace';
+        x.fillText(String(e.name || e.id || 'Canción').slice(0, 18), 18 + dw + 12, 82, 180);
+        x.fillStyle = '#667';
+        x.font = '12px monospace';
+        x.fillText('FREEPLAY', 250, 58);
+        requestAnimationFrame(tick);
+      };
+      tick();
     })();
     el(box, 'b', 'Opción 1: GIF');
     for (const [m, t] of MOMENTOS) {

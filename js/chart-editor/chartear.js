@@ -288,6 +288,7 @@ addEventListener('load', () => {
 
 /* juego base: tercera línea de flechas para el carril extra */
 function terceraScript(id) {
+  const cls = 'Tercera' + String(id).replace(/[^a-zA-Z0-9]/g, '');
   return `import StringTools;
 import flixel.FlxG;
 import funkin.Conductor;
@@ -296,72 +297,94 @@ import funkin.modding.module.Module;
 import funkin.play.PlayState;
 import funkin.play.notes.Strumline;
 
-class Tercera${id.replace(/[^a-z0-9]/g, '')} extends Module {
-  var notas = [];
-  var linea = null;
-  var juego = null;
-  var cargar = false;
-  function new() { super("${id}-tercera"); }
+class ${cls} extends Module {
+  var notas:Array<Dynamic> = [];
+  var linea:Strumline = null;
+  var juego:PlayState = null;
+  var cargar:Bool = false;
+
+  function new() {
+    super("${id}-tercera");
+  }
+
   override function onSongLoaded(event) {
     super.onSongLoaded(event);
-    if (event.id != "${id}") return;
-    var otras = [];
+    if (event == null || event.id != "${id}") return;
+    var otras:Array<Dynamic> = [];
     notas = [];
     for (n in event.notes) {
-      if (n.kind != null && StringTools.startsWith(n.kind, "tercera:")) notas.push(n); else otras.push(n);
+      if (n != null && n.kind != null && StringTools.startsWith(Std.string(n.kind), "tercera:"))
+        notas.push(n);
+      else
+        otras.push(n);
     }
     event.notes = otras;
     cargar = true;
   }
+
   override function onUpdate(event) {
     super.onUpdate(event);
     var game = PlayState.instance;
-    if (game == null || game.currentSong == null || game.currentSong.id != "${id}") return;
+    if (game == null) return;
+    if (game.currentSong == null || game.currentSong.id != "${id}") return;
     var rival = game.opponentStrumline;
     if (rival == null || game.currentStage == null) return;
-    if (juego != game) { juego = game; linea = null; }
+    if (juego != game) {
+      juego = game;
+      linea = null;
+    }
     if (linea == null) {
-      /* Mismo estilo y escala que el rival para que las flechas no salgan enormes */
       var estilo = rival.noteStyle != null ? rival.noteStyle : NoteStyleRegistry.instance.fetchEntry("funkin");
       linea = new Strumline(estilo, false, rival.scrollSpeed);
       linea.scale.set(rival.scale.x, rival.scale.y);
       linea.updateHitbox();
-      var ancho = rival.width > 0 ? rival.width : 448;
-      if (game.playerStrumline.y > FlxG.height / 2) {
+      var ancho:Float = rival.width > 0 ? rival.width : 448;
+      if (game.playerStrumline != null && game.playerStrumline.y > FlxG.height / 2) {
         linea.x = FlxG.width - rival.x - ancho;
         linea.y = rival.y;
       } else {
         linea.x = (FlxG.width - ancho) / 2;
-        linea.y = rival.y > FlxG.height / 2 ? rival.y - rival.height - 20 : rival.y + rival.height + 20;
+        if (rival.y > FlxG.height / 2)
+          linea.y = rival.y - rival.height - 20;
+        else
+          linea.y = rival.y + rival.height + 20;
       }
       linea.cameras = [game.camHUD];
       linea.zIndex = rival.zIndex;
       game.add(linea);
       cargar = true;
     }
-    if (cargar) { linea.clean(); linea.applyNoteData(notas); cargar = false; }
+    if (cargar) {
+      linea.clean();
+      linea.applyNoteData(notas);
+      cargar = false;
+    }
+    if (linea.notes == null || linea.notes.members == null) return;
     for (note in linea.notes.members) {
-      if (note == null || !note.alive || note.hasBeenHit || Conductor.instance.songPosition < note.strumTime) continue;
-      var dir = note.noteData.data % 4;
-      var nombre = note.noteData.kind != null ? note.noteData.kind.substr(8) : "";
+      if (note == null || !note.alive || note.hasBeenHit) continue;
+      if (Conductor.instance == null || Conductor.instance.songPosition < note.strumTime) continue;
+      var dir:Int = 0;
+      try { dir = note.noteData.data % 4; } catch (e:Dynamic) { dir = 0; }
+      var nombre:String = "";
+      try {
+        if (note.noteData != null && note.noteData.kind != null)
+          nombre = Std.string(note.noteData.kind).substr(8);
+      } catch (e:Dynamic) { nombre = ""; }
       var quien = null;
       if (nombre != null && nombre != "") {
-        quien = game.currentStage.getNamedProp(nombre);
+        try { quien = game.currentStage.getNamedProp(nombre); } catch (e:Dynamic) { quien = null; }
       }
-      if (quien == null && nombre != "") {
-        /* Fallback: buscar prop por id del extra */
+      if (quien != null) {
         try {
-          for (p in game.currentStage.getAllProps()) {
-            if (p != null && (p.name == nombre || StringTools.endsWith(Std.string(p.name), nombre))) { quien = p; break; }
-          }
-        } catch (e) {}
+          quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][dir], true);
+        } catch (e:Dynamic) {}
       }
-      if (quien == null) quien = game.currentStage.getDad();
-      if (quien != null) quien.playAnimation(["singLEFT", "singDOWN", "singUP", "singRIGHT"][dir], true);
-      linea.playConfirm(dir);
-      linea.hitNote(note);
+      try {
+        linea.playConfirm(dir);
+        linea.hitNote(note);
+      } catch (e:Dynamic) {}
     }
   }
 }
-`
+`;
 }

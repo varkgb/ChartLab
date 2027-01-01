@@ -821,8 +821,11 @@ const
   sel_ = (box, label, opts, val) => {
     el(box, 'div', label);
     const s = el(box, 'select');
-    for (const [v, t] of opts) el(s, 'option', t).value = v;
-    s.value = val;
+    const list = opts && opts.length ? opts : [['', '—']];
+    for (const [v, t] of list) el(s, 'option', t).value = v;
+    s.value = val != null && val !== '' ? String(val) : list[0][0];
+    /* si el valor no existe en las opciones, el navegador deja el primero */
+    if (s.selectedIndex < 0) s.selectedIndex = 0;
     return s
   };
 const

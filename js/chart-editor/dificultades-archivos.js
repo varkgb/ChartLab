@@ -61,7 +61,20 @@ function archivosCancion() {
           generatedBy: by,
           ...extra        
 };
-      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).map(o => o.hoja ? { t: o.t, d: 4 + o.d % 4, l: o.l || 0, k: 'tercera:' + (o.k?.slice(6) || '') } : o)]));
+      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).map(o => {
+        if (!o.hoja) return o;
+        /* k puede ser canta-ID → tercera:ID; si ya es tercera: se deja */
+        let who = '';
+        if (o.k && String(o.k).startsWith('tercera:')) who = String(o.k).slice(8);
+        else if (o.k && String(o.k).startsWith('canta-')) who = String(o.k).slice(6);
+        else if (o.k) who = String(o.k);
+        else {
+          const L = (scene.carriles || []).find(c => c.id === o.hoja);
+          if (L?.quien?.startsWith('canta-')) who = L.quien.slice(6);
+          else if (L?.quien) who = L.quien;
+        }
+        return { t: o.t, d: 4 + (o.d % 4), l: o.l || 0, k: 'tercera:' + who };
+      })]));
       const
         chart = {
           version: '2.0.0',

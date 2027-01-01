@@ -100,32 +100,50 @@ function eventEdit(q, isNew) {
     const msg = el(box, 'div', '');
     btn(box, '💾 Guardar', () => {
       const v = {};
+      /* defMap: valor por defecto de cada campo del tipo de evento */
+      const defMap = Object.fromEntries((def[1] || []).map(f => [f[0], f[3]]));
       for (const [k, type, c] of get) {
-        if (c.value === '') return msg.textContent = 'Falta llenar un dato.';
-        if (type === 'num') v[k] = +c.value;
-        else if (type === 'sec') v[k] = +(c.value * bpm() / 15).toFixed(2);
-        else if (type === 'sel' && (c.value === 'true' || c.value === 'false')) v[k] = c.value === 'true';
-        else v[k] = c.value;
+        let raw = c && c.value != null ? String(c.value) : '';
+        if (raw === '' || raw === 'undefined' || raw === 'null') {
+          /* no bloquear: usar default o valor anterior */
+          const fallback = q.v?.[k] != null ? q.v[k] : defMap[k];
+          if (fallback === undefined || fallback === null || fallback === '') {
+            if (type === 'anim' || type === 'prop' || type === 'charfrom' || type === 'charto') {
+              return msg.textContent = 'Elige un valor en «' + k + '».';
+            }
+            continue;
+          }
+          raw = String(fallback);
+        }
+        if (type === 'num') v[k] = +raw;
+        else if (type === 'sec') v[k] = +((+raw) * bpm() / 15).toFixed(2);
+        else if (type === 'sel' && (raw === 'true' || raw === 'false')) v[k] = raw === 'true';
+        else v[k] = raw;
       }
-      if ('char' in v) v.char = +v.char;
+      if ('char' in v && v.char !== '' && v.char != null) v.char = +v.char;
+      /* Solo tocar ease al elegir “por defecto del chart”; no borrar duration */
       if (v.ease === '_def' || v.ease === '_chart') {
-        for (const k of ['ease', 'duration']) if (q.v[k] === undefined) delete v[k]; else if (k === 'ease') v.ease = q.v.ease;
-        if (q.v.easeDir) v.easeDir = q.v.easeDir
+        if (q.v && q.v.ease != null) v.ease = q.v.ease;
+        else v.ease = 'linear';
+        if (q.v && q.v.easeDir) v.easeDir = q.v.easeDir;
+        if (v.duration == null && q.v && q.v.duration != null) v.duration = q.v.duration;
       }
       if (q.e === 'PlayAnimation') v.force = true;
       if (q.e === 'ZoomCamera') v.mode = 'stage';
       if (q.e === 'ScrollSpeed') {
         v.strumline = 'both';
         v.absolute = true;
-        v.ease = 'linear'      
-}
-      /* IntroAnim siempre al inicio (antes del conteo); el tiempo del slider no aplica */
+        v.ease = 'linear';
+      }
+      if (q._sndKey) v.sndKey = q._sndKey;
       const o = { t: q.e === 'IntroAnim' ? 0 : Math.max(0, +at.value * 1000 || 0), e: q.e, v };
-      if (isNew) events.push(donde.value === '1' ? o : { ...o, d: [difAct()] }); else evPoner(q, o, donde.value === '1');
+      if (isNew) events.push(donde.value === '1' ? o : { ...o, d: [difAct()] });
+      else evPoner(q, o, donde.value === '1');
       events.sort((a, b) => a.t - b.t);
       evT = o.t;
       save();
-      eventList()
+      say('Evento guardado');
+      eventList();
     }, 'main');
     if (q.e === 'ChSound') {
       el(box, 'div', 'El sonido suena en el segundo del evento. Importa un .ogg / .mp3:');

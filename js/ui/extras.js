@@ -263,7 +263,7 @@
       if (!flechas.length) pon('no tiene flechas, no se incluirá.');
       for (const k in TRACK) {
         const q = await dbGet(`aud-${c.id}-${k}`);
-        if (q && !/\.ogg$/i.test(q.name)) pon(`${TRACK[k]} no es .ogg, no se incluirá.`); else if (!q && k === 'inst') pon('falta el instrumental.')
+        if (!q && k === 'inst') pon('falta el instrumental.')
       }
       for (const e of sc_.list.filter(isChar)) {
         const n = e.kind === 'extra' ? e.name : LABEL[e.kind];

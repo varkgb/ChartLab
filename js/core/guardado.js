@@ -38,10 +38,17 @@ function save() {
   });
 }
 
-function exportSong(_, onlyFiles) {
+async function exportSong(_, onlyFiles) {
   const { id, files } = archivosCancion();
+  for (const f of files) {
+    const m = /^((?:Inst|Voices).*)\.(\w+)$/.exec(f[0]);
+    if (m && m[2] !== 'ogg') {
+      f[1] = await aOgg(f[1]);
+      f[0] = m[1] + '.ogg';
+    }
+  }
   if (onlyFiles) return { id, files };
-  give(zip(files), id + '.fnfc', (pistas.inst?.ogg ? '' : 'Falta Inst.ogg: carga el instrumental en .ogg. ') + (scene.custom || scene.arrows ? 'Exporta también el mod completo.' : ''))
+  give(zip(files), id + '.fnfc', (pistas.inst ? '' : 'Falta el instrumental. ') + (scene.custom || scene.arrows ? 'Exporta también el mod completo.' : ''))
 }
 
 let modalStack = [];
@@ -116,7 +123,7 @@ async function loadScene() {
 async function songFiles(add) {
   const sid = slug(scene.stageId) || 'mi-escenario';
   if (DIFS.some(k => notes[k].length)) {
-    const song = exportSong(DIFS, true), id = song.id;
+    const song = await exportSong(DIFS, true), id = song.id;
     for (const [n, d] of song.files) if (n !== 'manifest.json') add((/\.(ogg|mp3)$/i.test(n) ? 'songs/' : 'data/songs/') + id + '/' + n, d)
   }
   if (scene.arrows) {

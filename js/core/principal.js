@@ -253,7 +253,9 @@ $('dif').onchange = () => {
 $('aud').onclick = () => modal('Audio de la canción', (box, close) => {
   el(box, 'div', 'Carga el instrumental y las voces (.ogg o .mp3). Suenan juntos.');
   extrasAudio(box);
+  const junto = pistas.inst?.name?.startsWith('junto ');
   for (const k in TRACK) {
+    if (junto && ['inst', 'voices', 'foe'].includes(k)) continue; // ya van en el audio combinado
     const
       st_ = () => pistas[k] ? '✅ ' + pistas[k].name : 'sin cargar',
       t = el(box, 'b', TRACK[k]),

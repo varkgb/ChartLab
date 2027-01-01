@@ -25,6 +25,7 @@ function archivosCancion() {
       escala: e.s,
       capa: e.z    
 }));
+  const fuera = new Set();
   const files = [['manifest.json', enc({ version: '1.0.0', songId: id, generatedBy: by })]];
   const
     version = ({ vari, difs, player, girl, sufAudio, tempo, extra }) => {
@@ -61,7 +62,14 @@ function archivosCancion() {
           generatedBy: by,
           ...extra        
 };
-      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).map(o => {
+      /* V-Slice cuenta todas las notas para el porcentaje: las que caen después
+         del final del Inst nunca aparecen, así que no se exportan */
+      const dur = p('inst')?.buf?.duration, fin = dur ? dur * 1000 - 50 : Infinity;
+      const data = Object.fromEntries(difs.map(k => [k, flechas(k, difs).filter(o => {
+        if (o.t < fin) return true;
+        fuera.add(o);
+        return false;
+      }).map(o => {
         if (!o.hoja) return o;
         /* Carril extra → lado enemigo; el extra canta con ChChangeChar */
         return { t: o.t, d: 4 + (o.d % 4), l: o.l || 0 };
@@ -94,6 +102,7 @@ function archivosCancion() {
     main.playData.songVariations.push('pico')
   }
   for (const f of files) if (f[0].includes('-metadata')) f[1] = enc(f[1]);
+  if (fuera.size) alert(`⚠ ${fuera.size} notas de «${name}» quedan después del final del Inst y no se exportaron. Siguen guardadas en tu chart. Si las quieres, carga un Inst completo.`);
   return { id, files }
 }
 

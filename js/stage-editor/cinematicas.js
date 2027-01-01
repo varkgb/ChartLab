@@ -176,10 +176,9 @@ async function cineExport(add, sn) {
     const sub = k;
     const bytes = new Uint8Array(await f.arrayBuffer());
     /* 
-      Paths.videos("cancion/bg") en V-Slice/base busca en:
+      Paths.videos("cancion/bg") en V-Slice busca:
         assets/videos/videos/cancion/bg.mp4
-      Por eso hay que colocar el archivo en videos/videos/... 
-      (también dejamos la ruta simple por si el puerto no duplica)
+      Por eso colocamos en videos/videos/...
     */
     add(`videos/videos/${sn}/${sub}.mp4`, bytes);
     add(`videos/${sn}/${sub}.mp4`, bytes);
@@ -201,6 +200,7 @@ class ${cls} extends Module {
   var vistoFin = null;
   var bgStarted = false;
   var letter:FunkinSprite = null;
+  var bgVid:Dynamic = null;
 
   function new() { super("${sn}-cine"); }
 
@@ -211,15 +211,12 @@ class ${cls} extends Module {
     return sid == "${sn}" || sid.indexOf("${sn}") >= 0 || "${sn}".indexOf(sid) >= 0;
   }
 
-  function tryPlay(name:String, ?tipo:Dynamic) {
-    /* Paths.videos("cancion/bg") → busca videos/videos/cancion/bg.mp4 */
-    var paths = [
-      Paths.videos("${sn}/" + name),
-      Paths.videos(name),
-      "${sn}/" + name,
-      "videos/${sn}/" + name,
-      "videos/videos/${sn}/" + name
-    ];
+  function videoPath(name:String):String {
+    return Paths.videos("${sn}/" + name);
+  }
+
+  function tryCutscene(name:String, ?tipo:Dynamic) {
+    var paths = [Paths.videos("${sn}/" + name), Paths.videos(name), "${sn}/" + name];
     for (p in paths) {
       try {
         if (tipo != null) VideoCutscene.play(p, tipo);
@@ -235,7 +232,7 @@ class ${cls} extends Module {
     if (${hay.ini ? 'true' : 'false'} && esta() && vistoIni != PlayState.instance) {
       vistoIni = PlayState.instance;
       event.cancel();
-      tryPlay("ini", CutsceneType.STARTING);
+      tryCutscene("ini", CutsceneType.STARTING);
       return;
     }
     if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
@@ -257,7 +254,7 @@ class ${cls} extends Module {
     if (${hay.fin ? 'true' : 'false'} && esta() && vistoFin != PlayState.instance) {
       vistoFin = PlayState.instance;
       event.cancel();
-      tryPlay("fin", CutsceneType.ENDING);
+      tryCutscene("fin", CutsceneType.ENDING);
     }
   }
 
@@ -288,7 +285,7 @@ class ${cls} extends Module {
       letter = new FunkinSprite(0, 0);
       letter.makeSolidColor(FlxG.width * 2, FlxG.height * 2, 0xFF000000);
       letter.cameras = [game.camGame];
-      letter.zIndex = -100;
+      letter.zIndex = -200;
       letter.scrollFactor.set(0, 0);
       game.add(letter);
       try { game.refresh(); } catch (e:Dynamic) {}
@@ -300,52 +297,74 @@ class ${cls} extends Module {
     hideChars(game, true);
     ensureLetter(game);
     if (letter != null) letter.visible = true;
-    tryPlay("bg");
+
+    // Intento principal: video sprite real (fondo)
     try {
-      if (VideoCutscene.blackScreen != null) {
-        VideoCutscene.blackScreen.visible = true;
-        VideoCutscene.blackScreen.cameras = [game.camGame];
-        VideoCutscene.blackScreen.zIndex = -90;
+      if (bgVid != null) {
+        try { bgVid.destroy(); } catch (e:Dynamic) {}
+        bgVid = null;
       }
-      if (VideoCutscene.vid != null) {
-        VideoCutscene.vid.cameras = [game.camGame];
-        VideoCutscene.vid.zIndex = -40;
-        try {
-          /* Contain: escala para caber (bandas negras si el video es vertical en pantalla horizontal) */
-          var vw = 0.;
-          var vh = 0.;
+      var path = videoPath("bg");
+      var VidClass:Dynamic = null;
+      try { VidClass = Type.resolveClass("funkin.graphics.video.FunkinVideoSprite"); } catch (e:Dynamic) {}
+      if (VidClass == null) try { VidClass = Type.resolveClass("hxvlc.flixel.FlxVideoSprite"); } catch (e:Dynamic) {}
+      if (VidClass == null) try { VidClass = Type.resolveClass("funkin.graphics.FlxVideoSprite"); } catch (e:Dynamic) {}
+
+      if (VidClass != null) {
+        bgVid = Type.createInstance(VidClass, [0, 0]);
+        bgVid.cameras = [game.camGame];
+        bgVid.zIndex = -50;
+        bgVid.scrollFactor.set(0, 0);
+        game.add(bgVid);
+        try { game.refresh(); } catch (e:Dynamic) {}
+
+        var loaded = false;
+        try { loaded = bgVid.load(path, [":input-repeat=65535"]); } catch (e1:Dynamic) {
+          try { loaded = bgVid.load(path); } catch (e2:Dynamic) {}
+        }
+        if (loaded) {
+          try { bgVid.play(); } catch (e:Dynamic) {}
           try {
-            vw = VideoCutscene.vid.frameWidth;
-            vh = VideoCutscene.vid.frameHeight;
-          } catch (eDim:Dynamic) {
-            try {
-              vw = VideoCutscene.vid.width;
-              vh = VideoCutscene.vid.height;
-            } catch (e2:Dynamic) {}
-          }
-          if (vw > 1 && vh > 1) {
-            var sc = Math.min(FlxG.width / vw, FlxG.height / vh);
-            VideoCutscene.vid.setGraphicSize(Std.int(vw * sc), Std.int(vh * sc));
-          } else {
-            /* Fallback: forzar altura (pillarbox en horizontal) */
+            bgVid.setGraphicSize(0, FlxG.height);
+            bgVid.updateHitbox();
+            bgVid.screenCenter();
+          } catch (eFit:Dynamic) {}
+        }
+      }
+    } catch (eVid:Dynamic) {}
+
+    // Fallback: VideoCutscene
+    if (bgVid == null) {
+      tryCutscene("bg");
+      try {
+        if (VideoCutscene.vid != null) {
+          VideoCutscene.vid.cameras = [game.camGame];
+          VideoCutscene.vid.zIndex = -40;
+          try {
             VideoCutscene.vid.setGraphicSize(0, FlxG.height);
-          }
-          VideoCutscene.vid.updateHitbox();
-          VideoCutscene.vid.screenCenter();
-        } catch (eFit:Dynamic) {}
-      }
-      if (game.camHUD != null) {
-        game.camHUD.visible = true;
-        game.camHUD.alpha = 1;
-      }
-      try { game.refresh(); } catch (e2:Dynamic) {}
-    } catch (e:Dynamic) {}
+            VideoCutscene.vid.updateHitbox();
+            VideoCutscene.vid.screenCenter();
+          } catch (eFit:Dynamic) {}
+        }
+      } catch (e:Dynamic) {}
+    }
+
+    if (game.camHUD != null) {
+      game.camHUD.visible = true;
+      game.camHUD.alpha = 1;
+    }
+    try { game.refresh(); } catch (e2:Dynamic) {}
   }
 
   function stopFondo(game) {
     hideChars(game, false);
     if (letter != null) letter.visible = false;
     try {
+      if (bgVid != null) {
+        try { bgVid.stop(); } catch (e:Dynamic) {}
+        try { bgVid.destroy(); } catch (e:Dynamic) {}
+        bgVid = null;
+      }
       if (VideoCutscene.vid != null) VideoCutscene.vid.visible = false;
       if (VideoCutscene.blackScreen != null) VideoCutscene.blackScreen.visible = false;
     } catch (e:Dynamic) {}

@@ -1,9 +1,8 @@
 /* Parte 4: crea un mod aparte con las canciones de un zip de V-Slice, para jugarlo */
-function importarParaJugar() {
+function importarParaJugar(archivo, extra) {
   const i = document.createElement('input');
   i.type = 'file'; i.accept = '.zip'; i.dataset.sinlib = 1;
-  i.onchange = async () => {
-    const f = i.files[0];
+  const importar = async f => {
     if (!f) return;
     const paso = document.createElement('div');
     try {
@@ -32,23 +31,30 @@ function importarParaJugar() {
           datos.push(['scene-' + id, es]);
           if (id === 'c1') datos.push(['scene', es]);
         } catch (e) { avisos.add(name + ': no pude leer su escena'); }
+        for (const k of ['ini', 'fin', 'bg']) {
+          const v = rutas.find(r => r.endsWith(`videos/videos/${song}/${k}.mp4`));
+          if (v) datos.push([`cine-${id}-${k}`, new File([await z[v]()], k + '.mp4', { type: 'video/mp4' })]);
+        }
         songs.push({ id, name });
       } catch (e) { avisos.add(song + ': dañada, se omite'); }
       if (!songs.length) throw Error('No se pudo leer ninguna canción.');
-      for (const [re, txt] of [[/\.(hxc|hx|lua)$/, 'Scripts: no se ejecutan'], [/\.(mp4|webm)$/, 'Videos: no se reproducen'], [/-chart-[^/]+\.json$/, 'Variaciones de canciones: no se importan']])
+      for (const [re, txt] of [[/\.(hxc|hx|lua)$/, 'Scripts: no se ejecutan'], [/\.webm$/, 'Videos .webm: no se importan'], [/-chart-[^/]+\.json$/, 'Variaciones de canciones: no se importan']])
         if (rutas.some(r => re.test(r))) avisos.add(txt);
-      const nombre = clean(f.name.replace(/\.zip$/i, '')) || 'mod';
-      if (!confirm(`Canciones listas: ${songs.length}\n${[...avisos].join('\n')}\n¿Crear "${nombre}" como mod aparte?`)) return;
+      const nombre = clean(extra?.titulo || f.name.replace(/\.zip$/i, '')) || 'mod';
+      if (!extra && !confirm(`Canciones listas: ${songs.length}\n${[...avisos].join('\n')}\n¿Crear "${nombre}" como mod aparte?`)) return;
       await save();
       const s = await slotInfo(), yo = s.list.find(q => q.db === s.active), db = 'charter-fnf-' + Date.now();
       if (yo) yo.name = mod.folder;
       await writeDB(db, [['mod', { folder: nombre, cur: 'c1', week: { name: semanas[0]?.name || nombre.toUpperCase(), color: '#F9CF51', title: null }, songs }], ...datos]);
-      s.list.push({ db, name: nombre });
+      s.list.push({ db, name: extra?.titulo || nombre, mini: extra?.mini });
+      if (extra) { await setSlots(s); return true; }
       sessionStorage.setItem('ml-ir', 'jugar');
       await goSlot(db, s);
     } catch (e) { alert('No se importó: ' + e.message); }
     finally { paso.remove(); }
   };
+  if (archivo instanceof Blob) return importar(archivo);
+  i.onchange = () => i.files[0] && importar(i.files[0]);
   i.click();
 }
 

@@ -18,6 +18,7 @@ function btn(p, text, fn, cls) {
 }
 
 async function openStage() {
+  cineH.reset();
   mode = 'h';
   testing = true;
   editing = false;

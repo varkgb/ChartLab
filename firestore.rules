@@ -4,7 +4,8 @@ service cloud.firestore {
     // Cualquiera puede ver y subir; nadie puede editar ni borrar desde la app.
     match /mods/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['title', 'author', 'created', 'size', 'partes'])
+      allow create: if request.resource.data.keys().hasOnly(['title', 'author', 'created', 'size', 'partes', 'mini'])
+        && request.resource.data.get('mini', '').size() <= 200000
         && request.resource.data.title is string && request.resource.data.title.size() <= 80
         && request.resource.data.author is string && request.resource.data.author.size() <= 40
         && request.resource.data.size <= 104857600

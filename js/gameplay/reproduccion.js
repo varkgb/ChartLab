@@ -25,6 +25,7 @@ function fit() {
 }
 
 function start() {
+  if (cineH.antes()) return;
   if (srcs.length) stop(); /* nunca dos audios encima */
   off = null;
   ac = ac || new AudioContext();
@@ -256,6 +257,7 @@ function leave() {
   stop();
   soltarFondo();
   if (typeof cineAppStop === 'function') cineAppStop();
+  cineH.reset();
   clearTimeout(retry);
   dead = null;
   testing = false;

@@ -26,7 +26,10 @@ function draw() {
     if (testing) judge();
     if (cur >= len) {
       stop();
-      if (mode === 'h') pauseMenu()    
+      if (mode === 'h') {
+        const n = cineH.n;
+        (testing ? cineH.cine('fin') : Promise.resolve()).then(() => n === cineH.n && pauseMenu());
+      }    
 }
   }
   dirty = !!dead;
@@ -315,6 +318,7 @@ function drawStage() {
     c.restore();
     return;
   }
+  cineH.pintar(c);
   if (G !== 125) sprites(125);
   const
     L = list(),

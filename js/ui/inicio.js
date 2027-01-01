@@ -155,18 +155,39 @@
   /* lista de mods con indicador del activo */
   const modsBase = mods;
   mods = async function () {
-    const s = await slotInfo();
-    const filas = s.list.map(q => {
-      const activo = q.db === s.active;
-      const nombre = activo ? (mod.folder || q.name || 'Mod') : (q.name || 'Mod');
-      return [(activo ? '▶ ' : '') + nombre, () => {
+    const s = await slotInfo(), nombres = { normal: 'Normal', cuadricula: 'Cuadrícula', lista: 'Solo nombres' };
+    let vista = 'normal';
+    try { vista = localStorage.getItem('ml-vista') || vista } catch (e) { }
+    pantalla(t(8), [[t(10), () => { cerrar(); slotsMenu(); }], [t(5), menu]]);
+    const ancla = m.querySelector('button'), cambia = document.createElement('button'), caja = document.createElement('div');
+    cambia.textContent = '👁 Vista: ' + nombres[vista];
+    cambia.onclick = () => {
+      const k = Object.keys(nombres);
+      try { localStorage.setItem('ml-vista', k[(k.indexOf(vista) + 1) % k.length]) } catch (e) { }
+      mods();
+    };
+    const rejilla = vista === 'cuadricula';
+    caja.style.cssText = 'max-width:' + (rejilla ? 520 : 340) + 'px;margin:10px auto;display:grid;gap:10px;grid-template-columns:' + (rejilla ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)');
+    for (const q of s.list) {
+      const activo = q.db === s.active, b = document.createElement('button');
+      b.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:6px;font-size:17px;flex-direction:' + (rejilla ? 'column' : 'row');
+      if (vista !== 'lista' && (q.mini || rejilla)) {
+        const im = document.createElement(q.mini ? 'img' : 'span');
+        if (q.mini) im.src = q.mini;
+        else im.textContent = '🎵';
+        im.style.cssText = 'aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:grid;place-content:center;width:' + (rejilla ? '100%' : '80px');
+        b.append(im);
+      }
+      b.append((activo ? '▶ ' : '') + ((activo && mod.folder) || q.name || 'Mod'));
+      b.onclick = () => {
         if (activo) return canciones();
         ir('jugar');
         save();
         goSlot(q.db, s);
-      }];
-    });
-    pantalla(t(8), [...filas, [t(10), () => { cerrar(); slotsMenu(); }], [t(5), menu]]);
+      };
+      caja.append(b);
+    }
+    ancla.before(cambia, caja);
   };
   const cambiar = goSlot;
   goSlot = (d, s) => {

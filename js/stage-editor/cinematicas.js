@@ -80,6 +80,7 @@ async function cineAppPlay(k, { loop = false, full = false } = {}) {
 
 /** Llamar al entrar en modo Probar (vertical) */
 async function cineAppOnTestStart() {
+  if (mode === 'h') return; /* en horizontal lo hace cineH */
   /* cinemática de inicio a pantalla completa, luego fondo en loop detrás del canvas */
   const hasIni = await cineTiene('ini');
   if (hasIni) {
@@ -391,3 +392,78 @@ class ${cls} extends Module {
 }
 `));
 }
+
+/* Horizontal: los videos se comportan como en el juego base */
+const cineH = {
+  bg: null, ov: null, visto: false, cargando: false, n: 0,
+  reset() {
+    this.n++;
+    this.ov?.();
+    if (this.bg) { this.bg.pause(); URL.revokeObjectURL(this.bg.src); this.bg = null; }
+    this.visto = this.cargando = false;
+  },
+  async video(k) {
+    const f = await dbGet(cineKey(k)).catch(() => null);
+    if (!f) return null;
+    const v = document.createElement('video');
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.src = URL.createObjectURL(f);
+    return v;
+  },
+  /* lo llama start(): la primera vez carga el fondo y pone la cinemática inicial */
+  antes() {
+    if (mode !== 'h' || !testing || this.visto) return false;
+    if (this.cargando) return true;
+    this.cargando = true;
+    const n = this.n;
+    (async () => {
+      const bg = await this.video('bg');
+      if (n !== this.n) return;
+      if (bg) {
+        bg.muted = bg.loop = true;
+        bg.onloadeddata = bg.onseeked = () => dirty = true;
+        this.bg = bg;
+      }
+      if (cur <= 0) await this.cine('ini');
+      if (n !== this.n) return;
+      this.visto = true;
+      this.cargando = false;
+      start();
+    })();
+    return true;
+  },
+  /* cinemática a pantalla completa, dentro del escenario (gira con él) */
+  async cine(k) {
+    const v = await this.video(k);
+    if (!v) return;
+    await new Promise(ok => {
+      const ov = el(st, 'div');
+      ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#000';
+      v.style.cssText = 'width:100%;height:100%;object-fit:contain';
+      ov.append(v);
+      const fin = () => { v.pause(); URL.revokeObjectURL(v.src); ov.remove(); this.ov = null; ok(); };
+      this.ov = fin;
+      v.onended = v.onerror = fin;
+      btn(ov, 'Saltar ⏭', fin).style.cssText = 'position:absolute;right:12px;bottom:12px;min-height:44px';
+      v.play().catch(() => { v.muted = true; v.play().catch(fin); });
+    });
+  },
+  /* video de fondo: tapa escenario y personajes, debajo de flechas y barra */
+  pintar(c) {
+    const v = this.bg;
+    if (!v) return;
+    let on = true;
+    for (const q of past()) if (q.e === 'ChVideoBg') on = String(q.v?.on) !== '0';
+    if (!on || cur < 0 || !playing) v.pause();
+    if (!on || cur < 0 || !v.videoWidth) return;
+    const t = cur / 1000 % v.duration || 0;
+    if (Math.abs(v.currentTime - t) > .3) v.currentTime = t;
+    if (playing) { v.playbackRate = rate; if (v.paused) v.play().catch(() => { }); }
+    const W = SW / K, H = SH / K, e = Math.min(W / v.videoWidth, H / v.videoHeight),
+      w = v.videoWidth * e, h = v.videoHeight * e;
+    c.fillStyle = '#000';
+    c.fillRect(-OX, -OT, W, H);
+    c.drawImage(v, -OX + (W - w) / 2, -OT + (H - h) / 2, w, h);
+  }
+};

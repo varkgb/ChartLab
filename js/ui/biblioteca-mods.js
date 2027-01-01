@@ -289,6 +289,34 @@ async function crearDoc(coleccion, id, fields, cancelar) {
   }
 }
 
+/* miniatura 320×180 en JPG, guardada dentro de la ficha; '' = sin miniatura, null = cancelar */
+function pedirMini() {
+  return new Promise(ok => {
+    const p = el(document.body, 'div');
+    p.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000e;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;color:#fff;font:18px system-ui';
+    const fin = v => { p.remove(); ok(v); };
+    el(p, 'div', 'Elige la miniatura (JPG, PNG o ASTC)');
+    const i = el(p, 'input');
+    i.type = 'file';
+    i.accept = '.jpg,.jpeg,.png,.astc';
+    i.dataset.sinlib = 1;
+    i.onchange = async () => {
+      try {
+        let f = i.files[0];
+        if (/\.astc$/i.test(f.name)) f = await astcToPng(f);
+        const img = await createImageBitmap(f), c = document.createElement('canvas');
+        c.width = 320;
+        c.height = 180;
+        const e = Math.max(320 / img.width, 180 / img.height);
+        c.getContext('2d').drawImage(img, (320 - img.width * e) / 2, (180 - img.height * e) / 2, img.width * e, img.height * e);
+        fin(c.toDataURL('image/jpeg', .8));
+      } catch (e) { alert('No pude abrir esa imagen.'); }
+    };
+    btn(p, 'Subir sin miniatura', () => fin(''));
+    btn(p, 'Cancelar', () => fin(null));
+  });
+}
+
 /** Empaqueta el mod actual (o uno de la biblioteca) en un .zip ligero y lo sube */
 async function subirAGlobal(libId) {
   if (typeof firebaseConfig === 'undefined' || !firebaseConfig.apiKey || firebaseConfig.apiKey === 'TU_API_KEY') {
@@ -299,6 +327,8 @@ async function subirAGlobal(libId) {
   try { localStorage.setItem('ml-autor', autor) } catch (e) {}
   let titulo = prompt('Título del mod en Modo Global:', nombre);
   if (!titulo) return;
+  const mini = await pedirMini();
+  if (mini === null) return;
 
   const msg = el(document.body, 'div', null);
   msg.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000e;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;color:#fff;font:20px system-ui';
@@ -352,7 +382,8 @@ async function subirAGlobal(libId) {
       author: { stringValue: autor.slice(0, 40) },
       created: { integerValue: String(Date.now()) },
       size: { integerValue: String(blob.size) },
-      partes: { integerValue: String(partes) }
+      partes: { integerValue: String(partes) },
+      ...(mini && { mini: { stringValue: mini } })
     }, control.signal);
     texto.textContent = '✅ Subido a Modo Global';
     salir.remove();
@@ -384,6 +415,11 @@ async function globalMenu() {
         const d = ficha.data();
         const fila = el(listaEl, 'div');
         fila.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--ac);border-radius:10px;margin:8px 0';
+        if (/^data:image\/jpeg;base64,/.test(d.mini)) {
+          const im = el(fila, 'img');
+          im.src = d.mini;
+          im.style.cssText = 'width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px';
+        }
         el(fila, 'b', d.title || 'Sin título');
         el(fila, 'small', 'por ' + (d.author || 'Anónimo') + (d.size ? ' · ' + Math.round(d.size / 1024) + ' KB' : ''));
         const b = btn(fila, '⬇ Descargar y Jugar', async () => {
@@ -405,7 +441,9 @@ async function globalMenu() {
             const nombre = d.title || 'Mod Global';
             await libPut('lib-' + id, { name: nombre, files, global: true, author: d.author });
             await libPut('lib-lista', [...await libLista(), { id, name: nombre }]);
-            b.textContent = '✅ Instalado';
+            b.textContent = 'Preparando para jugar…';
+            const listo = await importarParaJugar(new File([blob], 'mod.zip'), { titulo: nombre, mini: d.mini });
+            b.textContent = listo ? '✅ Ya está en «Jugar un mod»' : '✅ Guardado en tu biblioteca';
             setTimeout(() => { cerrar(); libMenu(); }, 900);
           } catch (e) {
             alert('No se pudo descargar: ' + e.message);

@@ -173,201 +173,220 @@ async function cineExport(add, sn) {
     const f = await dbGet(cineKey(k));
     if (!f) continue;
     hay[k] = 1;
-    const sub = k;
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    /* 
-      Paths.videos("cancion/bg") en V-Slice busca:
-        assets/videos/videos/cancion/bg.mp4
-      Por eso colocamos en videos/videos/...
-    */
-    add(`videos/videos/${sn}/${sub}.mp4`, bytes);
-    add(`videos/${sn}/${sub}.mp4`, bytes);
+    /* Paths.videos("cancion/bg") en V-Slice busca en videos/videos/cancion/bg.mp4 */
+    add(`videos/videos/${sn}/${k}.mp4`, new Uint8Array(await f.arrayBuffer()));
   }
   if (!hay.ini && !hay.fin && !hay.bg) return;
 
   const cls = 'Cine' + String(sn).replace(/[^a-zA-Z0-9]/g, '');
-  add(`scripts/${sn}-cine.hxc`, enc(`import Std;
+  /*
+    V-Slice bloquea Type.resolveClass / Type.createInstance en los scripts,
+    así que FunkinVideoSprite se importa y se crea directo.
+    El video se añade a PlayState con zIndex 850: tapa escenario y personajes
+    (la capa del escenario es 0) y deja las flechas y la vida por encima.
+  */
+  add(`scripts/${sn}-cine.hxc`, enc(`import flixel.FlxG;
+import flixel.text.FlxText;
+import funkin.Assets;
 import funkin.Paths;
+import funkin.graphics.FunkinSprite;
+import funkin.graphics.video.FunkinVideoSprite;
 import funkin.modding.module.Module;
 import funkin.play.PlayState;
-import funkin.play.cutscene.VideoCutscene;
 import funkin.play.cutscene.CutsceneType;
-import flixel.FlxG;
-import funkin.graphics.FunkinSprite;
+import funkin.play.cutscene.VideoCutscene;
 
 class ${cls} extends Module {
+  var juego = null;
   var vistoIni = null;
   var vistoFin = null;
-  var bgStarted = false;
-  var letter:FunkinSprite = null;
-  var bgVid:Dynamic = null;
+  var video = null;
+  var negro = null;
+  var sonando = false;
+  var quiere = true;
+  var pausado = false;
+  var espera = 0.0;
+  var conBytes = false;
+  var fallo = false;
 
   function new() { super("${sn}-cine"); }
 
   function esta() {
     var g = PlayState.instance;
-    if (g == null || g.currentSong == null) return false;
-    var sid = Std.string(g.currentSong.id);
-    return sid == "${sn}" || sid.indexOf("${sn}") >= 0 || "${sn}".indexOf(sid) >= 0;
+    return g != null && g.currentSong != null && g.currentSong.id == "${sn}";
   }
 
-  function videoPath(name:String):String {
-    return Paths.videos("${sn}/" + name);
+  // al salir y volver a entrar, el PlayState es otro: lo viejo ya no sirve
+  function revisarPartida() {
+    if (juego == PlayState.instance) return;
+    juego = PlayState.instance;
+    video = null;
+    negro = null;
+    sonando = false;
+    quiere = true;
+    pausado = false;
+    fallo = false;
   }
 
-  function tryCutscene(name:String, ?tipo:Dynamic) {
-    var paths = [Paths.videos("${sn}/" + name), Paths.videos(name), "${sn}/" + name];
-    for (p in paths) {
-      try {
-        if (tipo != null) VideoCutscene.play(p, tipo);
-        else VideoCutscene.play(p);
-        return true;
-      } catch (e:Dynamic) {}
-    }
-    return false;
+  // lo llama el evento "Video de fondo" del chart
+  function fondo(on) {
+    revisarPartida();
+    quiere = on;
   }
 
   override function onCountdownStart(event) {
     super.onCountdownStart(event);
-    if (${hay.ini ? 'true' : 'false'} && esta() && vistoIni != PlayState.instance) {
+    if (!esta()) return;
+    revisarPartida();
+    if (${hay.ini ? 'true' : 'false'} && vistoIni != PlayState.instance) {
       vistoIni = PlayState.instance;
       event.cancel();
-      tryCutscene("ini", CutsceneType.STARTING);
-      return;
-    }
-    if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
-      bgStarted = true;
-      playFondo(PlayState.instance);
+      VideoCutscene.play(Paths.videos("${sn}/ini"), CutsceneType.STARTING);
     }
   }
 
   override function onSongStart(event) {
     super.onSongStart(event);
-    if (${hay.bg ? 'true' : 'false'} && esta() && !bgStarted) {
-      bgStarted = true;
-      playFondo(PlayState.instance);
-    }
-  }
-
-  override function onSongEnd(event) {
-    super.onSongEnd(event);
-    if (${hay.fin ? 'true' : 'false'} && esta() && vistoFin != PlayState.instance) {
-      vistoFin = PlayState.instance;
-      event.cancel();
-      tryCutscene("fin", CutsceneType.ENDING);
-    }
+    if (!esta()) return;
+    revisarPartida();
+    sonando = true;
   }
 
   override function onUpdate(event) {
     super.onUpdate(event);
-    if (!esta()) return;
+    if (!${hay.bg ? 'true' : 'false'} || !esta()) return;
+    revisarPartida();
+    if (!sonando || fallo) return;
+    if (video == null) { crear(); return; }
+
+    var img = video.bitmap.bitmapData;
+    var listo = img != null && img.width > 1;
+    video.visible = listo && quiere;
+    negro.visible = listo && quiere;
+    if (listo) {
+      // el zoom de la cámara no debe agrandar el video
+      var s = Math.min(FlxG.width / img.width, FlxG.height / img.height) / PlayState.instance.camGame.zoom;
+      video.scale.set(s, s);
+      video.updateHitbox();
+      video.screenCenter();
+    } else if (!pausado) {
+      espera += FlxG.elapsed;
+      if (espera > 3) reintentar();
+    }
+  }
+
+  function opciones() {
+    return [":input-repeat=65535", ":no-audio"];
+  }
+
+  function crear() {
     var g = PlayState.instance;
-    if (g == null) return;
     try {
-      if (g._modlabVideoBg == true) { g._modlabVideoBg = null; playFondo(g); }
-      if (g._modlabVideoBg == false) { g._modlabVideoBg = null; stopFondo(g); }
-    } catch (e:Dynamic) {}
-  }
+      negro = new FunkinSprite(0, 0);
+      negro.makeSolidColor(FlxG.width * 3, FlxG.height * 3, 0xFF000000);
+      negro.scrollFactor.set(0, 0);
+      negro.screenCenter();
+      negro.cameras = [g.camGame];
+      negro.zIndex = 850;
+      negro.visible = false;
+      g.add(negro);
 
-  function hideChars(game, hide) {
-    try {
-      var st = game.currentStage;
-      if (st == null) return;
-      if (st.getDad() != null) st.getDad().visible = !hide;
-      if (st.getBoyfriend() != null) st.getBoyfriend().visible = !hide;
-      if (st.getGirlfriend() != null) st.getGirlfriend().visible = !hide;
-    } catch (e:Dynamic) {}
-  }
+      video = new FunkinVideoSprite(0, 0);
+      video.scrollFactor.set(0, 0);
+      video.cameras = [g.camGame];
+      video.zIndex = 851;
+      video.visible = false;
+      g.add(video);
+      g.refresh();
 
-  function ensureLetter(game) {
-    if (letter != null) return;
-    try {
-      letter = new FunkinSprite(0, 0);
-      letter.makeSolidColor(FlxG.width * 2, FlxG.height * 2, 0xFF000000);
-      letter.cameras = [game.camGame];
-      letter.zIndex = -200;
-      letter.scrollFactor.set(0, 0);
-      game.add(letter);
-      try { game.refresh(); } catch (e:Dynamic) {}
-    } catch (e:Dynamic) {}
-  }
-
-  function playFondo(game) {
-    if (game == null) return;
-    hideChars(game, true);
-    ensureLetter(game);
-    if (letter != null) letter.visible = true;
-
-    // Intento principal: video sprite real (fondo)
-    try {
-      if (bgVid != null) {
-        try { bgVid.destroy(); } catch (e:Dynamic) {}
-        bgVid = null;
-      }
-      var path = videoPath("bg");
-      var VidClass:Dynamic = null;
-      try { VidClass = Type.resolveClass("funkin.graphics.video.FunkinVideoSprite"); } catch (e:Dynamic) {}
-      if (VidClass == null) try { VidClass = Type.resolveClass("hxvlc.flixel.FlxVideoSprite"); } catch (e:Dynamic) {}
-      if (VidClass == null) try { VidClass = Type.resolveClass("funkin.graphics.FlxVideoSprite"); } catch (e:Dynamic) {}
-
-      if (VidClass != null) {
-        bgVid = Type.createInstance(VidClass, [0, 0]);
-        bgVid.cameras = [game.camGame];
-        bgVid.zIndex = -50;
-        bgVid.scrollFactor.set(0, 0);
-        game.add(bgVid);
-        try { game.refresh(); } catch (e:Dynamic) {}
-
-        var loaded = false;
-        try { loaded = bgVid.load(path, [":input-repeat=65535"]); } catch (e1:Dynamic) {
-          try { loaded = bgVid.load(path); } catch (e2:Dynamic) {}
-        }
-        if (loaded) {
-          try { bgVid.play(); } catch (e:Dynamic) {}
-          try {
-            bgVid.setGraphicSize(0, FlxG.height);
-            bgVid.updateHitbox();
-            bgVid.screenCenter();
-          } catch (eFit:Dynamic) {}
-        }
-      }
-    } catch (eVid:Dynamic) {}
-
-    // Fallback: VideoCutscene
-    if (bgVid == null) {
-      tryCutscene("bg");
-      try {
-        if (VideoCutscene.vid != null) {
-          VideoCutscene.vid.cameras = [game.camGame];
-          VideoCutscene.vid.zIndex = -40;
-          try {
-            VideoCutscene.vid.setGraphicSize(0, FlxG.height);
-            VideoCutscene.vid.updateHitbox();
-            VideoCutscene.vid.screenCenter();
-          } catch (eFit:Dynamic) {}
-        }
-      } catch (e:Dynamic) {}
+      espera = 0.0;
+      conBytes = false;
+      var ruta = Paths.videos("${sn}/bg");
+      var archivo = Assets.getPath(ruta);
+      if (archivo != null && video.load(archivo, opciones())) video.play();
+      else reintentar();
+    } catch (e:Dynamic) {
+      aviso("" + e);
     }
-
-    if (game.camHUD != null) {
-      game.camHUD.visible = true;
-      game.camHUD.alpha = 1;
-    }
-    try { game.refresh(); } catch (e2:Dynamic) {}
   }
 
-  function stopFondo(game) {
-    hideChars(game, false);
-    if (letter != null) letter.visible = false;
+  // segundo intento leyendo el mp4 desde memoria (mods en .zip)
+  function reintentar() {
+    if (conBytes) { aviso("no se pudo abrir bg.mp4"); return; }
+    conBytes = true;
+    espera = 0.0;
     try {
-      if (bgVid != null) {
-        try { bgVid.stop(); } catch (e:Dynamic) {}
-        try { bgVid.destroy(); } catch (e:Dynamic) {}
-        bgVid = null;
-      }
-      if (VideoCutscene.vid != null) VideoCutscene.vid.visible = false;
-      if (VideoCutscene.blackScreen != null) VideoCutscene.blackScreen.visible = false;
-    } catch (e:Dynamic) {}
+      video.stop();
+      if (video.load(Assets.getBytes(Paths.videos("${sn}/bg")), opciones())) video.play();
+      else aviso("no se pudo cargar bg.mp4");
+    } catch (e:Dynamic) {
+      aviso("" + e);
+    }
+  }
+
+  // si algo falla, se ve en pantalla en vez de quedar en silencio
+  function aviso(msg) {
+    fallo = true;
+    if (negro != null) negro.visible = false;
+    var t = new FlxText(0, 150, FlxG.width, "ModLab video: " + msg);
+    t.setFormat(null, 24, 0xFFFFFFFF, "center");
+    t.cameras = [PlayState.instance.camHUD];
+    PlayState.instance.add(t);
+  }
+
+  function quitar() {
+    if (video != null) {
+      video.stop();
+      PlayState.instance.remove(video, true);
+      video.destroy();
+      video = null;
+    }
+    if (negro != null) {
+      PlayState.instance.remove(negro, true);
+      negro.destroy();
+      negro = null;
+    }
+    sonando = false;
+    pausado = false;
+  }
+
+  override function onPause(event) {
+    super.onPause(event);
+    if (!esta() || video == null) return;
+    pausado = true;
+    video.pause();
+  }
+
+  override function onResume(event) {
+    super.onResume(event);
+    if (!esta() || video == null) return;
+    pausado = false;
+    video.resume();
+  }
+
+  override function onSongRetry(event) {
+    super.onSongRetry(event);
+    if (!esta()) return;
+    revisarPartida();
+    quitar();
+    quiere = true;
+    fallo = false;
+  }
+
+  override function onGameOver(event) {
+    super.onGameOver(event);
+    if (esta()) quitar();
+  }
+
+  override function onSongEnd(event) {
+    super.onSongEnd(event);
+    if (!esta()) return;
+    quitar();
+    if (${hay.fin ? 'true' : 'false'} && vistoFin != PlayState.instance) {
+      vistoFin = PlayState.instance;
+      event.cancel();
+      VideoCutscene.play(Paths.videos("${sn}/fin"), CutsceneType.ENDING);
+    }
   }
 }
 `));
